@@ -39,9 +39,10 @@ public final class Textures {
 	/** Радиальная виньетка (256×256) и мягкий ореол (64×64) для GPU-тонирования. */
 	public static final Identifier VIGNETTE = tex("vignette.png");
 	public static final Identifier HALO = tex("halo.png");
-	/** Пиксельные иконки настроек (10×10) и щита защиты (9×9). */
+	/** Пиксельные иконки настроек (10×10), щита защиты (9×9) и галочки (9×9). */
 	public static final Identifier ICON_GEAR = tex("icon_gear.png");
 	public static final Identifier ICON_SHIELD = tex("icon_shield.png");
+	public static final Identifier ICON_CHECK = tex("icon_check.png");
 
 	/** 8 анимированных пиксельных бейджей для Tab (9×36, 4 кадра 9×9 по вертикали). */
 	public static final Identifier BADGE_TIER_20 = tex("badge_tier_20.png");

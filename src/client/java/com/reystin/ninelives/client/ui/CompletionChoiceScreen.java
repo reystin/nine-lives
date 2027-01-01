@@ -7,16 +7,15 @@ import com.reystin.ninelives.client.hud.Textures;
 import com.reystin.ninelives.config.NLClientConfig;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 
 /**
  * Экран выбора при выполнении 100% достижений активного режима:
- * - Пользователь кликает прямо по нужной карточке («Простой режим» слева или
+ * - Пользователь кликает мышкой по нужной карточке («Простой режим» слева или
  *   «Мастер пол-сердца» справа), чтобы выбрать её;
- * - Затем подтверждает выбор кнопкой «Применить» внизу окна (или клавишей Enter).
+ * - Затем подтверждает выбор нажатием кнопки «Применить» внизу окна.
  *
  * Единый расчёт геометрии {@link #computeLayout()} используется и при отрисовке,
  * и при обработке кликов — никаких рассинхронизаций при любом uiScale или ресайзе.
@@ -232,20 +231,26 @@ public class CompletionChoiceScreen extends Screen {
 		g.fill(x, y, x + thick, y + h, border);
 		g.fill(x + w - thick, y, x + w, y + h, border);
 
-		// Чекбокс-индикатор выбора в правом верхнем углу карточки.
-		int box = 12;
+		// Пиксельный чекбокс в стиле Minecraft в правом верхнем углу карточки (13×13, окно 9×9).
+		int box = 13;
 		int bx = x + w - box - 7;
 		int by = y + 7;
-		int checkBg = selected ? (goldenAccent ? 0xFFD9A441 : 0xFFC06080) : (hovered ? 0x443A2832 : 0x33140A0E);
-		int checkBorder = selected ? 0xFFFFF4C8 : (hovered ? 0xBBD9A441 : 0x6688747E);
-		g.fill(bx, by, bx + box, by + box, checkBg);
-		g.fill(bx, by, bx + box, by + 1, checkBorder);
-		g.fill(bx, by + box - 1, bx + box, by + box, checkBorder);
-		g.fill(bx, by, bx + 1, by + box, checkBorder);
-		g.fill(bx + box - 1, by, bx + box, by + box, checkBorder);
+		int outer = selected || hovered ? 0xFF1A0509 : 0xAA12060A;
+		int frame = selected
+				? (goldenAccent ? 0xFFFFE38A : 0xFFE8B4C4)
+				: hovered ? (goldenAccent ? 0xCCD9A441 : 0xBBA88E9A) : 0x6688747E;
+		int well = selected
+				? (goldenAccent ? 0xFF2C1B14 : 0xFF26121A)
+				: hovered ? 0xCC1E1016 : 0x99140A0E;
+		g.fill(bx, by, bx + box, by + box, outer);
+		g.fill(bx + 1, by + 1, bx + box - 1, by + box - 1, frame);
+		g.fill(bx + 2, by + 2, bx + box - 2, by + box - 2, well);
+		// Тонкая внутренняя тень сверху и слева — объём утопленного пиксельного чекбокса.
+		g.fill(bx + 2, by + 2, bx + box - 2, by + 3, 0x55000000);
+		g.fill(bx + 2, by + 2, bx + 3, by + box - 2, 0x44000000);
 		if (selected) {
-			int cw = this.font.width("✓");
-			g.text(this.font, "✓", bx + (box - cw) / 2, by + 2, 0xFF1A070C, false);
+			int checkTint = goldenAccent ? 0xFFFFE89A : 0xFFFFF4F6;
+			Textures.fullTinted(g, Textures.ICON_CHECK, bx + 2, by + 2, 9, 9, 9, 9, checkTint);
 		}
 	}
 
@@ -255,8 +260,15 @@ public class CompletionChoiceScreen extends Screen {
 		if (selected) {
 			int pillBg = goldenAccent ? 0x44FFD980 : 0x40E8A4B8;
 			g.fill(x + 10, stripY, x + w - 10, stripY + 13, pillBg);
-			g.centeredText(this.font, Component.translatable("ninelives.completion.selected"),
-					x + w / 2, stripY + 3, goldenAccent ? 0xFFFFF0BC : 0xFFFFFFFF);
+			Component label = Component.translatable("ninelives.completion.selected");
+			int iconSize = 9;
+			int gap = 3;
+			int totalW = iconSize + gap + this.font.width(label);
+			int startX = x + (w - totalW) / 2;
+			int checkTint = goldenAccent ? 0xFFFFE89A : 0xFFFFF4F6;
+			Textures.fullTinted(g, Textures.ICON_CHECK, startX, stripY + 2, iconSize, iconSize, 9, 9, checkTint);
+			g.text(this.font, label, startX + iconSize + gap, stripY + 3,
+					goldenAccent ? 0xFFFFF0BC : 0xFFFFFFFF, false);
 		} else {
 			int color = hovered ? (goldenAccent ? 0xFFE8C87A : 0xFFD8C6CE) : 0xFF7D6E75;
 			g.centeredText(this.font, Component.translatable("ninelives.completion.click_to_select"),
@@ -294,7 +306,7 @@ public class CompletionChoiceScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
-		if (event.button() != 0) return super.mouseClicked(event, doubled);
+		if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(event, doubled);
 		Layout l = computeLayout();
 		float mx = (float) (event.x() / l.scale);
 		float my = (float) (event.y() / l.scale);
@@ -322,23 +334,6 @@ public class CompletionChoiceScreen extends Screen {
 			return true;
 		}
 		return super.mouseClicked(event, doubled);
-	}
-
-	@Override
-	public boolean keyPressed(KeyEvent event) {
-		if (event.key() == InputConstants.KEY_LEFT || event.key() == InputConstants.KEY_A) {
-			selectedChoice = 0;
-			return true;
-		}
-		if (event.key() == InputConstants.KEY_RIGHT || event.key() == InputConstants.KEY_D) {
-			selectedChoice = 1;
-			return true;
-		}
-		if (event.isConfirmation() && (selectedChoice == 0 || selectedChoice == 1)) {
-			applySelection();
-			return true;
-		}
-		return super.keyPressed(event);
 	}
 
 	@Override
