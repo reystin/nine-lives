@@ -102,12 +102,23 @@ public abstract class AdvancementTabMixin {
 		int bottom = insideTop + 113;
 
 		graphics.enableScissor(insideLeft, insideTop, right, bottom);
+		var mc = net.minecraft.client.Minecraft.getInstance();
+		var progressMap = mc.player != null && mc.player.connection != null
+				? mc.player.connection.getAdvancements().progress() : null;
 		for (Map.Entry<AdvancementHolder, AdvancementWidget> entry : this.widgets.entrySet()) {
+			AdvancementHolder holder = entry.getKey();
 			AdvancementWidget widget = entry.getValue();
-			String id = entry.getKey().id().toString();
+			String id = holder.id().toString();
 			boolean isHard = ClientState.hardAdvancementIds.contains(id);
 			boolean isHighlight = AdvancementJump.isHighlighting(id);
 			if (!isHard && !isHighlight) continue;
+
+			// Скрытые невыполненные достижения (например, «Невозможное возможно!») не рисуются в древе —
+			// не показываем над пустым фоном «призрачное» сердечко.
+			if (widget.getDisplay() != null && widget.getDisplay().hidden()) {
+				var p = progressMap != null ? progressMap.get(holder) : null;
+				if (p == null || !p.isDone()) continue;
+			}
 
 			int bx = sx + widget.getX() + 3;
 			int by = sy + widget.getY();

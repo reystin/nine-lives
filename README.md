@@ -97,7 +97,8 @@ classes, client textures and the client mixin config.
 /ninelives get|info [player]              status & mode progress
 /ninelives give <player> [amount]         transfer lives (giver keeps at least 1)
 /ninelives badge <id|none>                equip or hide an unlocked Tab badge
-/ninelives mastery <master|off|active>    switch post-100% mode (OP can pass [player])
+/ninelives mastery [menu|master|off|active]  open 100% choice or switch mode (OP: + [player])
+/ninelives progress [player] <0..100>        operator (grant/revoke mode advancements to %)
 /ninelives set|add|reset <player> [n]     operator
 /ninelives mode <vanilla|bc|clear>        operator (clear selects again)
 /ninelives datapack status|install        operator
@@ -125,7 +126,7 @@ Development runs:
 ```bash
 ./gradlew runClient           # client with the mod
 ./gradlew runServer           # dedicated server
-./gradlew runGametestServer   # 52 Fabric game tests (report: run/gametest-report.xml)
+./gradlew runGametestServer   # 54 Fabric game tests (report: run/gametest-report.xml)
 ./gradlew runShowcaseClient   # auto screenshots of the UI (run/screenshots)
 ```
 
@@ -197,7 +198,8 @@ Fabric-мод для **Minecraft 26.3** (Java 25, Fabric Loader 0.20.1+, Fabric 
 /ninelives get|info [игрок]                — статус и прогресс режима
 /ninelives give <игрок> [кол-во]           — передать жизни (у отдающего остаётся ≥1)
 /ninelives badge <id|none>                 — выбрать или скрыть бейдж в Tab
-/ninelives mastery <master|off|active>     — сменить режим после 100% (OP: + [игрок])
+/ninelives mastery [menu|master|off|active] — открыть выбор 100% или сменить режим (OP: + [игрок])
+/ninelives progress [игрок] <0..100>        — оператор (выдать/отозвать достижения режима до %)
 /ninelives set|add|reset <игрок> [n]       — оператор
 /ninelives mode <vanilla|bc|clear>         — оператор (clear — выбор заново)
 /ninelives datapack status|install         — оператор
@@ -218,7 +220,7 @@ Fabric-мод для **Minecraft 26.3** (Java 25, Fabric Loader 0.20.1+, Fabric 
 ```bash
 ./gradlew build -Pvariant=full      # build/libs/ninelives-1.2.0+mc26.3.jar
 ./gradlew build -Pvariant=server    # build/libs/ninelives-server-1.2.0+mc26.3.jar
-./gradlew runGametestServer         # 52 геймтестов Fabric
+./gradlew runGametestServer         # 54 геймтестов Fabric
 ./gradlew runShowcaseClient         # автоскриншоты интерфейса
 ```
 

@@ -1010,4 +1010,75 @@ public class NineLivesGameTests {
 		isTrue(helper, LivesManager.canSwitchMastery(p), "player can switch mastery after 100%");
 		helper.succeed();
 	}
+
+	/** Команда /ninelives progress <0..100> точно выставляет процент достижений, вехи 50%/100% и откатывает назад. */
+	@GameTest
+	public void progressPercentCommandGrantsRevokesAndTriggersMilestones(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		MinecraftServer server = helper.getLevel().getServer();
+		ModeManager.setMode(server, com.reystin.ninelives.core.Mode.VANILLA);
+		LivesManager.setLives(p, 9, false);
+		var src = server.createCommandSourceStack()
+				.withPermission(net.minecraft.server.permissions.LevelBasedPermissionSet.OWNER);
+
+		com.reystin.ninelives.command.NinelivesCommand.setProgressPercent(src, p, 50);
+		var mp50 = com.reystin.ninelives.advancement.NineLivesAdvancements.modeProgress(p);
+		isTrue(helper, mp50.percent() >= 50 && mp50.percent() <= 51, "progress 50 sets ~50%, got " + mp50.percent());
+		isTrue(helper, LivesManager.data(p).fullHeartUnlocked(), "progress 50 unlocks 1 full heart");
+		eq(helper, 2.0, p.getAttribute(Attributes.MAX_HEALTH).getValue(), "progress 50 sets 2.0 HP");
+		isFalse(helper, LivesManager.data(p).completionPrompted(), "50% must not fire 100% prompt");
+
+		com.reystin.ninelives.command.NinelivesCommand.setProgressPercent(src, p, 100);
+		var mp100 = com.reystin.ninelives.advancement.NineLivesAdvancements.modeProgress(p);
+		eq(helper, mp100.total(), mp100.done(), "progress 100 completes all mode advancements");
+		isTrue(helper, LivesManager.data(p).completionPrompted(), "progress 100 triggers completion prompt");
+		isTrue(helper, p.getAdvancements().getOrStartProgress(holder(helper, "ninelives:progress_100")).isDone(),
+				"progress 100 grants ninelives:progress_100");
+
+		// Откат до 0% и повторное 100% с уже заполненным data.counted() тоже должны сработать!
+		com.reystin.ninelives.command.NinelivesCommand.setProgressPercent(src, p, 0);
+		var mp0 = com.reystin.ninelives.advancement.NineLivesAdvancements.modeProgress(p);
+		eq(helper, 0, mp0.done(), "progress 0 revokes all mode advancements");
+		isFalse(helper, LivesManager.data(p).completionPrompted(), "progress 0 resets completionPrompted");
+		isFalse(helper, LivesManager.data(p).fullHeartUnlocked(), "progress 0 resets fullHeartUnlocked");
+		eq(helper, 1.0, p.getAttribute(Attributes.MAX_HEALTH).getValue(), "progress 0 restores 1.0 HP");
+
+		// Повторное достижение 100% (все id уже в counted!) всё равно должно триггернуть финальный выбор.
+		com.reystin.ninelives.command.NinelivesCommand.setProgressPercent(src, p, 100);
+		isTrue(helper, LivesManager.data(p).completionPrompted(),
+				"re-reaching 100% with already-counted advancements still triggers completion choice");
+		helper.succeed();
+	}
+
+	/** Повторная выдача уже засчитанного достижения (через revoke + award) всё равно оценивает вехи и 100%. */
+	@GameTest
+	public void regrantingCountedAdvancementStillTriggersHundredPercent(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		MinecraftServer server = helper.getLevel().getServer();
+		ModeManager.setMode(server, com.reystin.ninelives.core.Mode.VANILLA);
+		LivesManager.setLives(p, 9, false);
+
+		AdvancementHolder last = null;
+		for (AdvancementHolder h : server.getAdvancements().getAllAdvancements()) {
+			if (AdvancementCounter.isCountable(h.value())
+					&& AdvancementCounter.isModeNamespace(com.reystin.ninelives.core.Mode.VANILLA, h.id())) {
+				awardAllCriteria(p, h);
+				last = h;
+			}
+		}
+		isTrue(helper, last != null, "found vanilla advancement");
+		// Откатываем последний и сбрасываем completionPrompted, оставляя id в counted (имитация revoke + grant).
+		for (String c : last.value().criteria().keySet()) {
+			p.getAdvancements().revoke(last, c);
+		}
+		p.modifyAttached(Attachments.PLAYER_DATA, d -> d.withCompletionPrompted(false));
+		int livesBefore = LivesManager.lives(p);
+
+		// Повторная выдача: жизнь не дублируется, но 100% промпт ОБЯЗАН сработать!
+		awardAllCriteria(p, last);
+		eq(helper, livesBefore, LivesManager.lives(p), "re-granted advancement must not award duplicate life");
+		isTrue(helper, LivesManager.data(p).completionPrompted(),
+				"re-granted final advancement must still trigger 100% completion choice");
+		helper.succeed();
+	}
 }

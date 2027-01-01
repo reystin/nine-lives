@@ -11,6 +11,8 @@ import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.AdvancementNode;
+import net.minecraft.advancements.AdvancementProgress;
+import net.minecraft.advancements.DisplayInfo;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -33,15 +35,21 @@ import java.util.Map;
  * Опциональная интеграция с Better Advancements (без жёсткой зависимости
  * при компиляции) и кнопка возврата «Nine Lives» на обоих экранах древа
  * достижений (ванильном и Better Advancements).
+ *
+ * Константы отступов (SIDE, TOP, BOTTOM, PADDING) и internalWidth/internalHeight
+ * читаются напрямую из BetterAdvancementsScreen через кэшированную рефлексию,
+ * чтобы оверлеи совпадали с узлами пиксель-в-пиксель при любом uiScaling и zoom
+ * как на Better Advancements 26.3 (SIDE=30), так и на 26.4+ (SIDE=40).
  */
 public final class BetterAdvancementsCompat {
 	private static final String BA_MOD_ID = "betteradvancements";
 	private static final String BA_SCREEN_CLASS = "betteradvancements.common.gui.BetterAdvancementsScreen";
 
-	// Константы макета BetterAdvancementsScreen (way2muchnoise/BetterAdvancements).
-	private static final int BA_SIDE = 40;
-	private static final int BA_TOP = 40;
-	private static final int BA_PADDING = 9;
+	// Запасные значения для MC 26.3 (way2muchnoise/BetterAdvancements@6a9d36f).
+	private static final int DEFAULT_SIDE = 30;
+	private static final int DEFAULT_TOP = 40;
+	private static final int DEFAULT_BOTTOM = 30;
+	private static final int DEFAULT_PADDING = 9;
 
 	private static boolean reflectionChecked;
 	private static boolean reflectionReady;
@@ -53,6 +61,10 @@ public final class BetterAdvancementsCompat {
 	private static Field fInternalWidth;
 	private static Field fInternalHeight;
 	private static Field fZoom;
+	private static Field fSide;
+	private static Field fTop;
+	private static Field fBottom;
+	private static Field fPadding;
 	private static Method mOnSelectedTabChanged;
 
 	private static Field fTabWidgets;
@@ -65,10 +77,13 @@ public final class BetterAdvancementsCompat {
 	private static Field fTabMinY;
 	private static Field fTabMaxY;
 	private static Field fTabCentered;
+	private static Field fTabFade;
 
 	private static Field fWidgetX;
 	private static Field fWidgetY;
 	private static Field fWidgetNode;
+	private static Field fWidgetDisplay;
+	private static Field fWidgetProgress;
 
 	private BetterAdvancementsCompat() {
 	}
@@ -117,11 +132,10 @@ public final class BetterAdvancementsCompat {
 			boolean isBetter = isBetterAdvancementsScreen(screen);
 			if (!isVanilla && !isBetter) return;
 
-			// Компактная бордово-золотая кнопка возврата в Nine Lives в правом верхнем углу.
 			TreeReturnButton btn = new TreeReturnButton(client, scaledWidth);
 			Screens.getWidgets(screen).add(btn);
 
-			// При закрытии древа сбрасываем незавершённый прыжок, чтобы не «уводить» камеру при следующем открытии.
+			// При закрытии древа сбрасываем незавершённый прыжок, чтобы не уводить камеру при следующем открытии.
 			ScreenEvents.remove(screen).register(s -> AdvancementJump.clear());
 
 			if (isBetter) {
@@ -153,6 +167,10 @@ public final class BetterAdvancementsCompat {
 			fInternalWidth = findField(baScreenClass, "internalWidth");
 			fInternalHeight = findField(baScreenClass, "internalHeight");
 			fZoom = findField(baScreenClass, "zoom");
+			fSide = findField(baScreenClass, "SIDE");
+			fTop = findField(baScreenClass, "TOP");
+			fBottom = findField(baScreenClass, "BOTTOM");
+			fPadding = findField(baScreenClass, "PADDING");
 			mOnSelectedTabChanged = findMethod(baScreenClass, "onSelectedTabChanged", AdvancementHolder.class);
 
 			Class<?> tabClass = Class.forName("betteradvancements.common.gui.BetterAdvancementTab");
@@ -166,17 +184,54 @@ public final class BetterAdvancementsCompat {
 			fTabMinY = findField(tabClass, "minY");
 			fTabMaxY = findField(tabClass, "maxY");
 			fTabCentered = findField(tabClass, "centered");
+			fTabFade = findField(tabClass, "fade");
 
 			Class<?> widgetClass = Class.forName("betteradvancements.common.gui.BetterAdvancementWidget");
 			fWidgetX = findField(widgetClass, "x");
 			fWidgetY = findField(widgetClass, "y");
 			fWidgetNode = findField(widgetClass, "advancementNode");
+			fWidgetDisplay = findField(widgetClass, "displayInfo", "display");
+			fWidgetProgress = findField(widgetClass, "advancementProgress", "progress");
 
 			reflectionReady = fTabs != null && fSelectedTab != null && fTabWidgets != null
 					&& fWidgetX != null && fWidgetY != null;
 		} catch (Throwable t) {
 			NineLives.LOGGER.debug("[Nine Lives] BetterAdvancements reflection disabled: {}", t.toString());
 			reflectionReady = false;
+		}
+	}
+
+	/** Точный прямоугольник области отрисовки древа (boxLeft, boxTop, boxW, boxH) из BetterAdvancementsScreen. */
+	private record ContentBox(int left, int top, int width, int height) {
+	}
+
+	private static ContentBox readContentBox(Screen screen) throws IllegalAccessException {
+		int side = readIntField(fSide, screen, DEFAULT_SIDE);
+		int topMargin = readIntField(fTop, screen, DEFAULT_TOP);
+		int bottomMargin = readIntField(fBottom, screen, DEFAULT_BOTTOM);
+		int pad = readIntField(fPadding, screen, DEFAULT_PADDING);
+		int iw = fInternalWidth != null ? fInternalWidth.getInt(screen) : screen.width;
+		int ih = fInternalHeight != null ? fInternalHeight.getInt(screen) : screen.height;
+
+		int left = side + (screen.width - iw) / 2;
+		int top = topMargin + (screen.height - ih) / 2;
+		int right = iw - side + (screen.width - iw) / 2;
+		int bottom = ih - bottomMargin + (screen.height - ih) / 2;
+
+		int boxLeft = left + pad;
+		int boxTop = top + 2 * pad;
+		int boxW = Math.max(60, (right - pad) - boxLeft);
+		int boxH = Math.max(40, (bottom - pad) - boxTop);
+		return new ContentBox(boxLeft, boxTop, boxW, boxH);
+	}
+
+	private static int readIntField(Field field, Screen screen, int fallback) {
+		if (field == null) return fallback;
+		try {
+			Object target = Modifier.isStatic(field.getModifiers()) ? null : screen;
+			return field.getInt(target);
+		} catch (Throwable ignored) {
+			return fallback;
 		}
 	}
 
@@ -233,8 +288,7 @@ public final class BetterAdvancementsCompat {
 			Map<AdvancementHolder, Object> widgets = (Map<AdvancementHolder, Object>) fTabWidgets.get(tab);
 			if (widgets == null || widgets.isEmpty()) return;
 
-			int insideW = fInternalWidth != null ? Math.max(120, fInternalWidth.getInt(screen) - BA_PADDING * 2) : screen.width - 98;
-			int insideH = fInternalHeight != null ? Math.max(80, fInternalHeight.getInt(screen) - BA_PADDING * 2) : screen.height - 88;
+			ContentBox box = readContentBox(screen);
 			float zoom = readZoom(screen);
 
 			Identifier targetId = AdvancementJump.targetId();
@@ -249,8 +303,8 @@ public final class BetterAdvancementsCompat {
 
 			int wx = fWidgetX.getInt(targetWidget);
 			int wy = fWidgetY.getInt(targetWidget);
-			double viewW = insideW / zoom;
-			double viewH = insideH / zoom;
+			double viewW = box.width() / zoom;
+			double viewH = box.height() / zoom;
 			boolean hasBoundsX = fTabMaxX != null && fTabMinX != null;
 			boolean hasBoundsY = fTabMaxY != null && fTabMinY != null;
 			int minX = hasBoundsX ? fTabMinX.getInt(tab) : 0;
@@ -286,8 +340,8 @@ public final class BetterAdvancementsCompat {
 			double ny = AdvancementJump.panStartY() + (targetY - AdvancementJump.panStartY()) * ease;
 			if (fTabExactScrollX != null) fTabExactScrollX.setDouble(tab, nx);
 			if (fTabExactScrollY != null) fTabExactScrollY.setDouble(tab, ny);
-			fTabScrollX.setInt(tab, Mth.floor(nx));
-			fTabScrollY.setInt(tab, Mth.floor(ny));
+			fTabScrollX.setInt(tab, (int) Math.round(nx));
+			fTabScrollY.setInt(tab, (int) Math.round(ny));
 		} catch (Throwable ignored) {
 		}
 	}
@@ -316,43 +370,66 @@ public final class BetterAdvancementsCompat {
 		}
 	}
 
+	/** Проверяет, видим ли узел в древе (скрытые невыполненные узлы Better Advancements не рисует). */
+	private static boolean isWidgetVisible(AdvancementHolder holder, Object widget) {
+		try {
+			DisplayInfo display = null;
+			if (fWidgetDisplay != null && fWidgetDisplay.get(widget) instanceof DisplayInfo d) {
+				display = d;
+			} else if (fWidgetNode != null && fWidgetNode.get(widget) instanceof AdvancementNode node) {
+				display = node.advancement().display().orElse(null);
+			} else {
+				display = holder.value().display().orElse(null);
+			}
+			if (display == null) return false;
+			if (!display.hidden()) return true;
+
+			if (fWidgetProgress != null && fWidgetProgress.get(widget) instanceof AdvancementProgress p) {
+				return p.isDone();
+			}
+			Minecraft mc = Minecraft.getInstance();
+			if (mc.player != null && mc.player.connection != null) {
+				AdvancementProgress p = mc.player.connection.getAdvancements().progress().get(holder);
+				return p != null && p.isDone();
+			}
+			return false;
+		} catch (Throwable ignored) {
+			return true;
+		}
+	}
+
 	@SuppressWarnings("unchecked")
 	private static void onBetterAfterExtract(Screen screen, GuiGraphicsExtractor graphics) {
 		if (ClientState.isModDisabled() || !reflectionReady) return;
 		try {
 			Object tab = fSelectedTab.get(screen);
 			if (tab == null) return;
+			// Если открыт ховер-тултип Better Advancements (fade > 0.05), не рисуем оверлей поверх тултипа.
+			if (fTabFade != null && fTabFade.getFloat(tab) > 0.05f) return;
+
 			Map<AdvancementHolder, Object> widgets = (Map<AdvancementHolder, Object>) fTabWidgets.get(tab);
 			if (widgets == null || widgets.isEmpty()) return;
 
-			int insideW = fInternalWidth != null ? Math.max(120, fInternalWidth.getInt(screen) - BA_PADDING * 2) : screen.width - 98;
-			int insideH = fInternalHeight != null ? Math.max(80, fInternalHeight.getInt(screen) - BA_PADDING * 2) : screen.height - 88;
+			ContentBox box = readContentBox(screen);
 			float zoom = readZoom(screen);
-
-			// Отрисовка золотых ♥ и 2.6-секундной подсветки поверх узлов Better Advancements.
-			int insideLeft = BA_SIDE + BA_PADDING;
-			int insideTop = BA_TOP + BA_PADDING;
 			int scrollX = fTabScrollX != null ? fTabScrollX.getInt(tab) : 0;
 			int scrollY = fTabScrollY != null ? fTabScrollY.getInt(tab) : 0;
 
-			graphics.enableScissor(insideLeft, insideTop, insideLeft + insideW, insideTop + insideH);
+			graphics.enableScissor(box.left(), box.top(), box.left() + box.width(), box.top() + box.height());
 			graphics.pose().pushMatrix();
-			graphics.pose().translate(insideLeft, insideTop);
+			graphics.pose().translate(box.left(), box.top());
 			graphics.pose().scale(zoom, zoom);
 
 			for (Map.Entry<AdvancementHolder, Object> entry : widgets.entrySet()) {
-				String id = entry.getKey().id().toString();
+				AdvancementHolder holder = entry.getKey();
+				String id = holder.id().toString();
 				boolean isHard = ClientState.hardAdvancementIds.contains(id);
 				boolean isHighlight = AdvancementJump.isHighlighting(id);
 				if (!isHard && !isHighlight) continue;
 
 				Object widget = entry.getValue();
-				if (fWidgetNode != null) {
-					Object nodeObj = fWidgetNode.get(widget);
-					if (nodeObj instanceof AdvancementNode node && node.advancement().display().isEmpty()) {
-						continue;
-					}
-				}
+				if (!isWidgetVisible(holder, widget)) continue;
+
 				int bx = scrollX + fWidgetX.getInt(widget) + 3;
 				int by = scrollY + fWidgetY.getInt(widget);
 				if (isHard) {

@@ -1,17 +1,21 @@
 package com.reystin.ninelives.client.ui;
 
+import com.reystin.ninelives.client.ClientNet;
 import com.reystin.ninelives.client.hud.Textures;
 import com.reystin.ninelives.config.NLClientConfig;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
 
 /**
  * Экран выбора при выполнении 100% достижений активного режима:
  * - Левая карточка: «Простой режим» — мод ПОЛНОСТЬЮ отключается (20 HP, без HUD/оверлеев/бонусов);
  * - Правая карточка: «Мастер пол-сердца» — без системы жизней (∞), чистые 0.5❤, Эгида Мастера,
  *   +12% скорости бега и копания и анимированная Корона Мастера.
+ *
+ * Автоматически масштабируется под размер окна и uiScale, чтобы кнопки никогда не обрезались.
  */
 public class CompletionChoiceScreen extends Screen {
 	private static final int PANEL_W = 388;
@@ -37,16 +41,32 @@ public class CompletionChoiceScreen extends Screen {
 		return false;
 	}
 
+	/** Безопасный масштаб: уважает uiScale, но гарантирует полное попадание окна в экран. */
+	private float effectiveScale() {
+		float desired = Math.max(0.5f, Math.min(2.0f, NLClientConfig.get().uiScale));
+		float fitW = Math.max(0.45f, (this.width - 12f) / PANEL_W);
+		float fitH = Math.max(0.45f, (this.height - 12f) / PANEL_H);
+		return Math.min(desired, Math.min(fitW, fitH));
+	}
+
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
 		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
 
-		int panelX = (this.width - PANEL_W) / 2;
-		int panelY = (this.height - PANEL_H) / 2;
+		float scale = effectiveScale();
+		graphics.pose().pushMatrix();
+		graphics.pose().scale(scale, scale);
+
+		int w = Math.round(this.width / scale);
+		int h = Math.round(this.height / scale);
+		float mx = mouseX / scale;
+		float my = mouseY / scale;
+		int panelX = (w - PANEL_W) / 2;
+		int panelY = (h - PANEL_H) / 2;
 		int cx = panelX + PANEL_W / 2;
 		boolean animate = NLClientConfig.get().animations;
 
-		graphics.fill(0, 0, this.width, this.height, 0x8C000000);
+		graphics.fill(0, 0, w, h, 0x8C000000);
 		LivesScreen.drawPanel(graphics, panelX, panelY, PANEL_W, PANEL_H);
 
 		// Заголовок с анимированной Короной Мастера и крестиком.
@@ -55,7 +75,7 @@ public class CompletionChoiceScreen extends Screen {
 
 		this.closeX = panelX + PANEL_W - 24;
 		this.closeY = panelY + 8;
-		boolean closeHover = inside(mouseX, mouseY, closeX, closeY, 14, 14);
+		boolean closeHover = inside(mx, my, closeX, closeY, 14, 14);
 		graphics.fill(closeX, closeY, closeX + 14, closeY + 14, closeHover ? 0x66A03048 : 0x331A0A10);
 		graphics.centeredText(this.font, Component.literal("×"), closeX + 7, closeY + 3,
 				closeHover ? 0xFFFFFFFF : 0xFFC9BFC4);
@@ -70,7 +90,7 @@ public class CompletionChoiceScreen extends Screen {
 		int rightX = panelX + PANEL_W - 14 - CARD_W;
 
 		// Левая карточка: Простой режим (полное отключение мода).
-		boolean leftCardHover = inside(mouseX, mouseY, leftX, cardsY, CARD_W, CARD_H);
+		boolean leftCardHover = inside(mx, my, leftX, cardsY, CARD_W, CARD_H);
 		drawCardFrame(graphics, leftX, cardsY, CARD_W, CARD_H, false, leftCardHover);
 		Textures.full(graphics, Textures.HEART_CRACKED, leftX + CARD_W / 2 - 6, cardsY + 10, 12, 12);
 		graphics.centeredText(this.font, Component.translatable("ninelives.completion.simple.title"),
@@ -88,13 +108,13 @@ public class CompletionChoiceScreen extends Screen {
 		this.simpleBtnH = 20;
 		this.simpleBtnX = leftX + 12;
 		this.simpleBtnY = cardsY + CARD_H - 28;
-		boolean simpleHover = inside(mouseX, mouseY, simpleBtnX, simpleBtnY, simpleBtnW, simpleBtnH);
+		boolean simpleHover = inside(mx, my, simpleBtnX, simpleBtnY, simpleBtnW, simpleBtnH);
 		Textures.button(graphics, simpleHover, simpleBtnX, simpleBtnY, simpleBtnW, simpleBtnH);
 		graphics.centeredText(this.font, Component.translatable("ninelives.completion.simple.button"),
 				simpleBtnX + simpleBtnW / 2, simpleBtnY + 6, simpleHover ? 0xFFFFFFFF : 0xFFE0D6DA);
 
 		// Правая карточка: Мастер пол-сердца (золотой акцент).
-		boolean rightCardHover = inside(mouseX, mouseY, rightX, cardsY, CARD_W, CARD_H);
+		boolean rightCardHover = inside(mx, my, rightX, cardsY, CARD_W, CARD_H);
 		drawCardFrame(graphics, rightX, cardsY, CARD_W, CARD_H, true, rightCardHover);
 		Textures.halo(graphics, rightX + CARD_W / 2, cardsY + 16, 16, 0x55FFD980);
 		Textures.full(graphics, Textures.HEART_FULL_GOLD, rightX + CARD_W / 2 - 6, cardsY + 10, 12, 12);
@@ -113,7 +133,7 @@ public class CompletionChoiceScreen extends Screen {
 		this.masterBtnH = 20;
 		this.masterBtnX = rightX + 12;
 		this.masterBtnY = cardsY + CARD_H - 28;
-		boolean masterHover = inside(mouseX, mouseY, masterBtnX, masterBtnY, masterBtnW, masterBtnH);
+		boolean masterHover = inside(mx, my, masterBtnX, masterBtnY, masterBtnW, masterBtnH);
 		Textures.button(graphics, true, masterBtnX, masterBtnY, masterBtnW, masterBtnH);
 		if (masterHover) {
 			graphics.fill(masterBtnX + 2, masterBtnY + 2, masterBtnX + masterBtnW - 2, masterBtnY + masterBtnH - 2, 0x26FFF0BC);
@@ -121,9 +141,10 @@ public class CompletionChoiceScreen extends Screen {
 		graphics.centeredText(this.font, Component.translatable("ninelives.completion.master.button"),
 				masterBtnX + masterBtnW / 2, masterBtnY + 6, masterHover ? 0xFFFFFFFF : 0xFFFFE8A8);
 
-		// Подвал: напоминание про смену в любой момент.
 		graphics.centeredText(this.font, Component.translatable("ninelives.completion.footer"),
 				cx, panelY + PANEL_H - 17, 0xFF8C7E84);
+
+		graphics.pose().popMatrix();
 	}
 
 	private void drawCardFrame(GuiGraphicsExtractor g, int x, int y, int w, int h,
@@ -149,18 +170,25 @@ public class CompletionChoiceScreen extends Screen {
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
 		if (event.button() != 0) return super.mouseClicked(event, doubled);
-		double mx = event.x();
-		double my = event.y();
+		float scale = effectiveScale();
+		float mx = (float) (event.x() / scale);
+		float my = (float) (event.y() / scale);
 		if (inside(mx, my, closeX, closeY, 14, 14)) {
 			this.onClose();
 			return true;
 		}
 		if (inside(mx, my, simpleBtnX, simpleBtnY, simpleBtnW, simpleBtnH)) {
+			if (NLClientConfig.get().sounds) {
+				ClientNet.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.7f, 1.0f);
+			}
 			ClientPlayBridge.chooseCompletion(0);
 			this.onClose();
 			return true;
 		}
 		if (inside(mx, my, masterBtnX, masterBtnY, masterBtnW, masterBtnH)) {
+			if (NLClientConfig.get().sounds) {
+				ClientNet.playSound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 0.85f, 1.05f);
+			}
 			ClientPlayBridge.chooseCompletion(1);
 			this.onClose();
 			return true;

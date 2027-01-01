@@ -96,6 +96,7 @@ public class LivesScreen extends Screen {
 	private int searchClearX, searchClearY;
 	private int detailTreeBtnX, detailTreeBtnY, detailTreeBtnW;
 	private int detailCloseBtnX, detailCloseBtnY, detailCloseBtnW;
+	private int completionBtnX, completionBtnY, completionBtnW, completionBtnH;
 	private int viewportTop;
 	private int viewportBottom;
 
@@ -358,8 +359,9 @@ public class LivesScreen extends Screen {
 						sync.modePercent(), sync.modeDone(), sync.modeTotal()));
 		graphics.centeredText(mc.font, clipText(modeLine, PANEL_W - 28), cx, panelY + 154, 0xFFB9AAB0);
 
-		// Вторая статусная строка: защита / наблюдатель / прогресс до 1❤.
+		// Вторая статусная строка: защита / наблюдатель / кнопка выбора на 100% / прогресс до 1❤.
 		int statusY = panelY + 166;
+		this.completionBtnW = 0;
 		if (sync.protectionSeconds() > 0) {
 			Component protText = Component.translatable("ninelives.screen.protection", sync.protectionSeconds());
 			int totalW = 12 + mc.font.width(protText);
@@ -369,6 +371,22 @@ public class LivesScreen extends Screen {
 		} else if (sync.eliminated()) {
 			graphics.centeredText(mc.font, Component.translatable("ninelives.screen.eliminated_note"),
 					cx, statusY, 0xFFFF6068);
+		} else if (!master && sync.modeTotal() > 0 && sync.modeDone() >= sync.modeTotal()) {
+			// 100% достижений выполнено — даём кнопку быстрого открытия экрана финального выбора.
+			Component btnLabel = Component.translatable("ninelives.screen.open_completion_choice");
+			this.completionBtnW = Math.min(PANEL_W - 44, Math.max(118, mc.font.width(btnLabel) + 20));
+			this.completionBtnH = 15;
+			this.completionBtnX = cx - completionBtnW / 2;
+			this.completionBtnY = statusY - 3;
+			boolean hover = selectedAdv == null && transferDialog == null
+					&& inside(mouseX, mouseY, completionBtnX, completionBtnY, completionBtnW, completionBtnH);
+			Textures.button(graphics, true, completionBtnX, completionBtnY, completionBtnW, completionBtnH);
+			if (hover) {
+				graphics.fill(completionBtnX + 2, completionBtnY + 2,
+						completionBtnX + completionBtnW - 2, completionBtnY + completionBtnH - 2, 0x26FFF0BC);
+			}
+			graphics.centeredText(mc.font, btnLabel, cx, completionBtnY + 4,
+					hover ? 0xFFFFFFFF : 0xFFFFE39A);
 		} else if (!master) {
 			if (sync.fullHeartUnlocked()) {
 				graphics.centeredText(mc.font, Component.translatable("ninelives.screen.full_heart_active"),
@@ -829,6 +847,40 @@ public class LivesScreen extends Screen {
 		return y;
 	}
 
+	/**
+	 * Очищает описание достижения от кастомных bitmap-глифов ресурспаков (Unicode PUA,
+	 * например, 24px иконки котов/мобов, не влезающие в компактную карточку) и схлопывает
+	 * пустые строки-распорки. Обычный текст на любых языках остаётся нетронутым.
+	 */
+	public static Component cleanDescription(Component raw) {
+		if (raw == null) return Component.empty();
+		String text = raw.getString();
+		if (text.isEmpty()) return Component.empty();
+		StringBuilder sb = new StringBuilder(text.length());
+		boolean strippedAny = false;
+		for (int i = 0; i < text.length(); ) {
+			int cp = text.codePointAt(i);
+			i += Character.charCount(cp);
+			int type = Character.getType(cp);
+			if (type == Character.PRIVATE_USE || cp == 0x200B || cp == 0xFEFF) {
+				strippedAny = true;
+				continue;
+			}
+			sb.appendCodePoint(cp);
+		}
+		if (!strippedAny) return raw;
+		// Схлопываем пустые строки и лишние пробелы, оставшиеся после вырезанных иконок.
+		String[] rawLines = sb.toString().split("\\R");
+		StringBuilder out = new StringBuilder();
+		for (String line : rawLines) {
+			String trimmed = line.replaceAll("[ \\t]{2,}", " ").trim();
+			if (trimmed.isEmpty()) continue;
+			if (!out.isEmpty()) out.append('\n');
+			out.append(trimmed);
+		}
+		return out.isEmpty() ? raw : Component.literal(out.toString());
+	}
+
 	private static Component plain(Component component) {
 		return Component.literal(component.getString());
 	}
@@ -854,7 +906,11 @@ public class LivesScreen extends Screen {
 		Textures.full(graphics, icon, x + 12, y + 12, 9, 9);
 		graphics.text(this.font, clipText(plain(selectedAdv.title()), w - 36), x + 25, y + 12, 0xFFFFD980, true);
 
-		var lines = this.font.split(selectedAdv.description(), w - 28);
+		Component cleanedDesc = cleanDescription(selectedAdv.description());
+		var lines = this.font.split(cleanedDesc, w - 28);
+		int descTop = y + 28;
+		int descBottom = y + h - 46;
+		graphics.enableScissor(x + 12, descTop, x + w - 12, descBottom);
 		int lineY = y + 30;
 		int maxLines = 5;
 		for (int i = 0; i < lines.size() && i < maxLines; i++) {
@@ -864,6 +920,7 @@ public class LivesScreen extends Screen {
 		if (lines.size() > maxLines) {
 			graphics.text(this.font, Component.literal("…"), x + 14, lineY, 0xFF7A7076, false);
 		}
+		graphics.disableScissor();
 
 		Component status = Component.translatable(selectedAdv.done()
 				? "ninelives.screen.done" : "ninelives.screen.not_done");
@@ -1197,8 +1254,15 @@ public class LivesScreen extends Screen {
 			tabX += Textures.TAB_W + 4;
 		}
 
-		// Клики по слотам выбора бейджа на вкладке «Обзор».
+		// Клики по кнопке выбора на 100% и слотам выбора бейджа на вкладке «Обзор».
 		if (tab == Tab.OVERVIEW) {
+			if (completionBtnW > 0 && inside(mx, my, completionBtnX, completionBtnY, completionBtnW, completionBtnH)) {
+				PayloadTypes.SyncPayload sync = ClientState.sync;
+				if (sync != null) {
+					this.minecraft.gui.setScreen(new CompletionChoiceScreen(sync.modeDone(), sync.modeTotal()));
+				}
+				return true;
+			}
 			for (BadgeHit hit : badgeHits) {
 				if (inside(mx, my, hit.x(), hit.y(), hit.size(), hit.size())) {
 					if (hit.unlocked()) {

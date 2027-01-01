@@ -61,7 +61,11 @@ public final class AdvancementCounter {
 
 		String idStr = id.toString();
 		if (data.counted().contains(idStr)) {
-			// Уже засчитано ранее (revoke + получить снова — жизнь не удваивается).
+			// Уже засчитано ранее (жизнь не удваивается), но вехи/100% всё равно переоцениваем
+			// (например, после revoke + повторного получения достижений).
+			if (!NineLives.MOD_ID.equals(id.getNamespace())) {
+				NineLivesAdvancements.evaluateMilestones(player);
+			}
 			return;
 		}
 		if (!namespaceMatches(mode, id)) {

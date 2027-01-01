@@ -35,9 +35,7 @@ public final class ClientNet {
 					Minecraft mc = Minecraft.getInstance();
 					if (ClientState.isModDisabled()) {
 						pendingModePrompt = null;
-						pendingCompletionPrompt = null;
-						if (mc.gui.screen() instanceof com.reystin.ninelives.client.ui.LivesScreen
-								|| mc.gui.screen() instanceof CompletionChoiceScreen) {
+						if (mc.gui.screen() instanceof com.reystin.ninelives.client.ui.LivesScreen) {
 							mc.gui.setScreen(null);
 						}
 					}
@@ -118,9 +116,15 @@ public final class ClientNet {
 
 	/** Показать отложенный запрос/прогресс, когда закрыт текущий экран. */
 	private static void showPendingPrompts() {
-		if (ClientState.isModDisabled()) return;
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.gui.screen() != null) return;
+		if (pendingCompletionPrompt != null) {
+			var prompt = pendingCompletionPrompt;
+			pendingCompletionPrompt = null;
+			mc.gui.setScreen(new CompletionChoiceScreen(prompt.modeDone(), prompt.modeTotal()));
+			return;
+		}
+		if (ClientState.isModDisabled()) return;
 		if (pendingModePrompt != null) {
 			if (ClientState.sync != null && ClientState.sync.mode() >= 0) {
 				pendingModePrompt = null;
@@ -130,12 +134,6 @@ public final class ClientNet {
 				mc.gui.setScreen(new ModeSelectScreen(prompt.vanillaPerLife(), prompt.bacapPerLife()));
 				return;
 			}
-		}
-		if (pendingCompletionPrompt != null) {
-			var prompt = pendingCompletionPrompt;
-			pendingCompletionPrompt = null;
-			mc.gui.setScreen(new CompletionChoiceScreen(prompt.modeDone(), prompt.modeTotal()));
-			return;
 		}
 		if (pendingInstallDialog) {
 			openInstallDialog(mc);

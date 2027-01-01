@@ -173,7 +173,7 @@ public final class CommonEvents {
 		ServerPlayNetworking.registerGlobalReceiver(PayloadTypes.CompletionChoicePayload.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();
 			if (payload.choice() != 0 && payload.choice() != 1) return;
-			if (!LivesManager.canSwitchMastery(player)) return;
+			if (!LivesManager.canSwitchMastery(player) && !ServerMessages.isOperator(player)) return;
 			CompletionState target = payload.choice() == 1
 					? CompletionState.MASTER_HALF_HEART
 					: CompletionState.OPTED_OUT;
