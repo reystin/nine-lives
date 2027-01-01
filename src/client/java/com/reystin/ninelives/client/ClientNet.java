@@ -54,10 +54,7 @@ public final class ClientNet {
 				Minecraft.getInstance().execute(() -> onLifeEvent(payload)));
 
 		ClientPlayNetworking.registerGlobalReceiver(PayloadTypes.TransferFxPayload.TYPE, (payload, context) ->
-				Minecraft.getInstance().execute(() -> {
-					ClientState.flyingHearts.add(new ClientState.FlyingHeart(payload.from(), payload.to(), payload.amount()));
-					playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.7f, 1.2f);
-				}));
+				Minecraft.getInstance().execute(() -> onTransferFx(payload)));
 
 		ClientPlayNetworking.registerGlobalReceiver(PayloadTypes.DownloadProgressPayload.TYPE, (payload, context) ->
 				Minecraft.getInstance().execute(() -> {
@@ -146,11 +143,38 @@ public final class ClientNet {
 		ClientPlayNetworking.send(new PayloadTypes.OpenScreenPayload());
 	}
 
+	private static void onTransferFx(PayloadTypes.TransferFxPayload payload) {
+		Minecraft mc = Minecraft.getInstance();
+		NLClientConfig config = NLClientConfig.get();
+		String selfName = mc.player != null ? mc.player.getGameProfile().name() : "";
+		boolean incoming = payload.to().equalsIgnoreCase(selfName);
+		if (config.animations) {
+			ClientState.flyingHearts.add(new ClientState.FlyingHeart(
+					payload.from(), payload.to(), payload.amount(), incoming));
+		}
+		if (config.sounds) {
+			playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.7f, 1.2f);
+		}
+		// Показываем тост отправителю (получатель уже получил LifeEventPayload с тостом или получит ниже).
+		if (!incoming) {
+			Component title = payload.amount() > 1
+					? Component.translatable("ninelives.toast.transfer_to_multi", payload.amount(), payload.to())
+					: Component.translatable("ninelives.toast.transfer_to", payload.to());
+			mc.gui.toastManager().addToast(new NineLivesToast(title, null, NineLivesToast.Kind.GOLD));
+		} else {
+			Component title = payload.amount() > 1
+					? Component.translatable("ninelives.toast.transfer_from_multi", payload.amount(), payload.from())
+					: Component.translatable("ninelives.toast.transfer_from", payload.from());
+			mc.gui.toastManager().addToast(new NineLivesToast(title, null, NineLivesToast.Kind.GOLD));
+		}
+	}
+
 	private static void onLifeEvent(PayloadTypes.LifeEventPayload payload) {
 		Minecraft mc = Minecraft.getInstance();
 		NLClientConfig config = NLClientConfig.get();
+		int amount = Math.max(1, payload.amount());
 		switch (payload.kind()) {
-			case 0 -> { // жизнь получена
+			case 0 -> { // жизнь получена (достижение или передача)
 				ClientState.triggerGain();
 				ClientState.triggerProgressFlash();
 				Component advTitle = payload.advancement().isPresent()
@@ -158,8 +182,16 @@ public final class ClientNet {
 				if (config.sounds) {
 					playSound(SoundEvents.PLAYER_LEVELUP, 0.8f, 1.4f);
 				}
-				mc.gui.toastManager().addToast(new NineLivesToast(
-						Component.translatable("ninelives.toast.life_gained"), advTitle, NineLivesToast.Kind.GOLD));
+				if (config.particles) {
+					ClientState.triggerVignette(0xFFD980, 1_100_000_000L, 0.34f, false);
+				}
+				// Для передачи без достижения отдельный тост «от кого» уже покажет TransferFxPayload.
+				if (payload.advancement().isPresent()) {
+					Component title = amount > 1
+							? Component.translatable("ninelives.toast.life_gained_multi", amount)
+							: Component.translatable("ninelives.toast.life_gained");
+					mc.gui.toastManager().addToast(new NineLivesToast(title, advTitle, NineLivesToast.Kind.GOLD));
+				}
 			}
 			case 1 -> { // жизнь потеряна
 				ClientState.triggerLoss();
@@ -167,23 +199,31 @@ public final class ClientNet {
 					playSound(SoundEvents.WITHER_HURT, 0.6f, 0.7f);
 				}
 				if (config.particles) {
-					ClientState.triggerVignette(2_500_000_000L);
+					ClientState.triggerVignette(0xFF2233, 2_400_000_000L, 0.56f, true);
 				}
 				mc.gui.toastManager().addToast(new NineLivesToast(
 						Component.translatable("ninelives.toast.life_lost"), null, NineLivesToast.Kind.RED));
 			}
 			case 2 -> { // выбывание
 				ClientState.triggerLoss();
+				ClientState.markEliminatedNow();
 				if (config.sounds) {
 					playSound(SoundEvents.BEACON_DEACTIVATE, 0.8f, 0.7f);
+				}
+				if (config.particles) {
+					ClientState.triggerVignette(0xAA1022, 2_800_000_000L, 0.62f, false);
 				}
 				mc.gui.toastManager().addToast(new NineLivesToast(
 						Component.translatable("ninelives.toast.eliminated"), null, NineLivesToast.Kind.RED));
 			}
 			case 3 -> { // возврат в игру
 				ClientState.triggerGain();
+				ClientState.clearEliminated();
 				if (config.sounds) {
 					playSound(SoundEvents.TOTEM_USE, 0.9f, 1.1f);
+				}
+				if (config.particles) {
+					ClientState.triggerVignette(0xFFD980, 1_800_000_000L, 0.46f, false);
 				}
 				mc.gui.toastManager().addToast(new NineLivesToast(
 						Component.translatable("ninelives.toast.revived"), null, NineLivesToast.Kind.GOLD));

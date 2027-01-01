@@ -222,17 +222,17 @@ def big_heart(kind: str) -> Image.Image:
     arr[boundary, :3] = boundary_color
     arr[boundary, 3] = 255
 
-    if kind != "gold":
-        # gloss in the upper-left lobe, 2-step for a pixel-art sheen
-        cx, cy, rx, ry = w * 0.33, h * 0.30, w * 0.15, h * 0.12
-        gloss = interior & (((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2 <= 1)
-        arr[gloss, :3] = highlight
-        cx, cy = w * 0.30, h * 0.26
-        gloss2 = interior & (((xx - cx) / (w * 0.06)) ** 2 + ((yy - cy) / (h * 0.05)) ** 2 <= 1)
-        if kind == "full":
-            arr[gloss2, :3] = (240, 160, 166)
-        # bottom-right inner shadow
-        arr[interior & ((xx / w + yy / h) > 1.42), :3] = shadow
+    # Gloss in the upper-left lobe + warm bottom-right inner shadow for all three heart variants.
+    cx, cy, rx, ry = w * 0.33, h * 0.30, w * 0.15, h * 0.12
+    gloss = interior & (((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2 <= 1)
+    arr[gloss, :3] = highlight
+    cx, cy = w * 0.30, h * 0.26
+    gloss2 = interior & (((xx - cx) / (w * 0.06)) ** 2 + ((yy - cy) / (h * 0.05)) ** 2 <= 1)
+    if kind == "full":
+        arr[gloss2, :3] = (240, 160, 166)
+    elif kind == "gold":
+        arr[gloss2, :3] = (255, 250, 224)
+    arr[interior & ((xx / w + yy / h) > 1.42), :3] = shadow
 
     if kind == "cracked":
         img = Image.fromarray(arr, "RGBA")
@@ -287,10 +287,13 @@ def panel(highlight: bool) -> Image.Image:
     d.rounded_rectangle([3, 3, 20, 20], radius=4, outline=frame, width=1)
     d.line([(6, 3), (17, 3)], fill=(147, 32, 47, 255) if not highlight else (178, 53, 69, 255))
     d.line([(3, 6), (3, 17)], fill=(107, 74, 22, 255))
-    for x, y in ((4, 4), (19, 4), (4, 19)):
+    d.line([(20, 6), (20, 17)], fill=(74, 48, 16, 255))
+    d.line([(6, 20), (17, 20)], fill=(58, 10, 19, 255))
+    # Symmetrical corner filigree jewels on all 4 corners.
+    for x, y, dx, dy in ((4, 4, 1, 1), (19, 4, -1, 1), (4, 19, 1, -1), (19, 19, -1, -1)):
         d.point((x, y), fill=(255, 240, 188, 255))
-        d.point((x + 1, y), fill=(138, 101, 36, 255))
-        d.point((x, y + 1), fill=(138, 101, 36, 255))
+        d.point((x + dx, y), fill=(160, 118, 44, 255))
+        d.point((x, y + dy), fill=(160, 118, 44, 255))
     return img
 
 
@@ -336,16 +339,147 @@ def progress_frame() -> Image.Image:
 
 def progress_fill() -> Image.Image:
     w, h = 118, 8
-    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    arr = np.zeros((h, w, 3), dtype=np.uint8)
+    arr = np.zeros((h, w, 4), dtype=np.uint8)
     for x in range(w):
         t = x / max(1, w - 1)
-        c = (int(217 + 38 * t), int(164 + 53 * t), int(65 + 63 * t))
-        arr[:, x, :] = c
-    img = Image.fromarray(arr, "RGB").convert("RGBA")
+        r = int(214 + 41 * t)
+        g = int(158 + 59 * t)
+        b = int(58 + 70 * t)
+        arr[:, x, :3] = (r, g, b)
+        arr[:, x, 3] = 255
+    img = Image.fromarray(arr, "RGBA")
     d = ImageDraw.Draw(img)
-    d.line([(0, 0), (w - 1, 0)], fill=(255, 240, 188, 255))
-    d.line([(0, h - 1), (w - 1, h - 1)], fill=(176, 126, 40, 255))
+    d.line([(2, 0), (w - 3, 0)], fill=(255, 244, 200, 255))
+    d.line([(1, 1), (w - 2, 1)], fill=(255, 228, 148, 255))
+    d.line([(2, h - 1), (w - 3, h - 1)], fill=(162, 114, 34, 255))
+    # Rounded pill mask matching progress_frame inner void (radius 3).
+    mask = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, w - 1, h - 1], radius=3, fill=255)
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    out.paste(img, (0, 0), mask)
+    return out
+
+
+def hud_pill(hover: bool) -> Image.Image:
+    w, h = 48, 18
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    stops = ([(0.0, (78, 22, 34)), (1.0, (34, 11, 18))] if hover
+             else [(0.0, (38, 18, 25)), (1.0, (18, 9, 13))])
+    body = vertical_gradient(w, h, stops)
+    arr = np.array(body)
+    arr[:, :, 3] = 232 if hover else 218
+    body = Image.fromarray(arr, "RGBA")
+    paste_rounded(img, [2, 2, w - 3, h - 3], 4, body)
+    d = ImageDraw.Draw(img)
+    outer = (24, 5, 9, 245)
+    edge = (255, 217, 128, 255) if hover else (196, 148, 58, 245)
+    top_sheen = (196, 66, 82, 220) if hover else (128, 34, 48, 200)
+    bottom_edge = (54, 14, 22, 230)
+    d.rounded_rectangle([0, 0, w - 1, h - 1], radius=5, outline=outer, width=1)
+    d.rounded_rectangle([1, 1, w - 2, h - 2], radius=4, outline=edge, width=1)
+    d.line([(4, 2), (w - 5, 2)], fill=top_sheen)
+    d.line([(4, h - 3), (w - 5, h - 3)], fill=bottom_edge)
+    for x, y in ((3, 3), (w - 4, 3), (3, h - 4), (w - 4, h - 4)):
+        d.point((x, y), fill=(255, 238, 180, 220) if hover else (180, 135, 52, 180))
+    return img
+
+
+def vignette() -> Image.Image:
+    size = 256
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
+    nx = (xx / (size - 1)) * 2.0 - 1.0
+    ny = (yy / (size - 1)) * 2.0 - 1.0
+    # Elliptical distance: 0 at center, 1 at edges, ~1.41 at corners.
+    r = np.sqrt(nx * nx * 0.92 + ny * ny * 0.92)
+    t = np.clip((r - 0.42) / 0.92, 0.0, 1.0)
+    smooth = t * t * (3.0 - 2.0 * t)
+    alpha = np.clip(smooth ** 1.35 * 255.0, 0, 255).astype(np.uint8)
+    arr = np.zeros((size, size, 4), dtype=np.uint8)
+    arr[:, :, 0] = 255
+    arr[:, :, 1] = 255
+    arr[:, :, 2] = 255
+    arr[:, :, 3] = alpha
+    return Image.fromarray(arr, "RGBA")
+
+
+def halo() -> Image.Image:
+    size = 64
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
+    c = (size - 1) / 2.0
+    dist = np.sqrt((xx - c) ** 2 + (yy - c) ** 2) / c
+    t = np.clip(1.0 - dist, 0.0, 1.0)
+    alpha = np.clip((t ** 2.2) * 255.0, 0, 255).astype(np.uint8)
+    arr = np.zeros((size, size, 4), dtype=np.uint8)
+    arr[:, :, 0] = 255
+    arr[:, :, 1] = 255
+    arr[:, :, 2] = 255
+    arr[:, :, 3] = alpha
+    return Image.fromarray(arr, "RGBA")
+
+
+def icon_gear() -> Image.Image:
+    pattern = [
+        "...####...",
+        ".#.#..#.#.",
+        ".########.",
+        "###....###",
+        "##..##..##",
+        "##..##..##",
+        "###....###",
+        ".########.",
+        ".#.#..#.#.",
+        "...####...",
+    ]
+    img = Image.new("RGBA", (10, 10), (0, 0, 0, 0))
+    px = img.load()
+    for y in range(10):
+        for x in range(10):
+            if pattern[y][x] != "#":
+                continue
+            if (x, y) in ((4, 4), (5, 4), (4, 5), (5, 5)):
+                px[x, y] = (74, 13, 24, 255)
+            elif y <= 3:
+                px[x, y] = GOLD_BRIGHT
+            elif y <= 6:
+                px[x, y] = GOLD
+            else:
+                px[x, y] = GOLD_DARK
+    return img
+
+
+def icon_shield() -> Image.Image:
+    pattern = [
+        ".#######.",
+        "#########",
+        "#########",
+        "#########",
+        ".#######.",
+        ".#######.",
+        "..#####..",
+        "...###...",
+        "....#....",
+    ]
+    img = Image.new("RGBA", (9, 9), (0, 0, 0, 0))
+    px = img.load()
+    for y in range(9):
+        for x in range(9):
+            if pattern[y][x] != "#":
+                continue
+            edge = (
+                x == 0 or x == 8 or y == 0 or y == 8
+                or pattern[y - 1][x] != "#"
+                or pattern[y + 1][x] != "#"
+                or pattern[y][x - 1] != "#"
+                or pattern[y][x + 1] != "#"
+            )
+            if edge:
+                px[x, y] = (205, 168, 72, 255) if y <= 4 else (142, 108, 42, 255)
+            elif x <= 3 and y <= 4:
+                px[x, y] = (178, 244, 255, 255)
+            elif y <= 4:
+                px[x, y] = (116, 220, 248, 255)
+            else:
+                px[x, y] = (74, 174, 214, 255)
     return img
 
 
@@ -381,20 +515,32 @@ def main() -> None:
     assets["progress_frame.png"] = progress_frame()
     assets["progress_fill.png"] = progress_fill()
     assets["badge.png"] = badge()
+    assets["hud_pill.png"] = hud_pill(False)
+    assets["hud_pill_hover.png"] = hud_pill(True)
+    assets["vignette.png"] = vignette()
+    assets["halo.png"] = halo()
+    assets["icon_gear.png"] = icon_gear()
+    assets["icon_shield.png"] = icon_shield()
 
     for name, image in assets.items():
         image.save(OUT / name)
 
     names = list(assets)
+    cols = 4
+    rows = (len(names) + cols - 1) // cols
     cell_w, cell_h = 220, 120
-    sheet = Image.new("RGBA", (cell_w * 4, cell_h * 4), (18, 12, 16, 255))
+    sheet = Image.new("RGBA", (cell_w * cols, cell_h * rows), (18, 12, 16, 255))
     draw = ImageDraw.Draw(sheet)
     for i, name in enumerate(names):
-        col, row = i % 4, i // 4
+        col, row = i % cols, i // cols
         image = assets[name]
-        scale = max(1, min(8, (cell_w - 16) // max(1, image.width),
-                           (cell_h - 26) // max(1, image.height)))
-        big = image.resize((image.width * scale, image.height * scale), Image.NEAREST)
+        if image.width > cell_w - 16 or image.height > cell_h - 26:
+            fit = min((cell_w - 16) / image.width, (cell_h - 26) / image.height)
+            big = image.resize((max(1, int(image.width * fit)), max(1, int(image.height * fit))), Image.BILINEAR)
+        else:
+            scale = max(1, min(8, (cell_w - 16) // max(1, image.width),
+                               (cell_h - 26) // max(1, image.height)))
+            big = image.resize((image.width * scale, image.height * scale), Image.NEAREST)
         x = col * cell_w + (cell_w - big.width) // 2
         y = row * cell_h + 16 + (cell_h - 16 - big.height) // 2
         sheet.alpha_composite(big, (x, y))

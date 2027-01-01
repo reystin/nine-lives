@@ -2,6 +2,7 @@ package com.reystin.ninelives.client.hud;
 
 import com.reystin.ninelives.NineLives;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -32,6 +33,15 @@ public final class Textures {
 	public static final Identifier PROGRESS_FRAME = tex("progress_frame.png");
 	public static final Identifier PROGRESS_FILL = tex("progress_fill.png");
 	public static final Identifier BADGE = tex("badge.png");
+	/** Тёмно-стеклянная бордово-золотая капсула (48×18, 9-slice border 5). */
+	public static final Identifier HUD_PILL = tex("hud_pill.png");
+	public static final Identifier HUD_PILL_HOVER = tex("hud_pill_hover.png");
+	/** Радиальная виньетка (256×256) и мягкий ореол (64×64) для GPU-тонирования. */
+	public static final Identifier VIGNETTE = tex("vignette.png");
+	public static final Identifier HALO = tex("halo.png");
+	/** Пиксельные иконки настроек (10×10) и щита защиты (9×9). */
+	public static final Identifier ICON_GEAR = tex("icon_gear.png");
+	public static final Identifier ICON_SHIELD = tex("icon_shield.png");
 
 	public static final int PANEL_TEX_SIZE = 24;
 	public static final int PANEL_BORDER = 8;
@@ -41,6 +51,9 @@ public final class Textures {
 	public static final int TAB_W = 88;
 	public static final int TAB_H = 20;
 	public static final int TAB_BORDER = 4;
+	public static final int HUD_PILL_W = 48;
+	public static final int HUD_PILL_H = 18;
+	public static final int HUD_PILL_BORDER = 5;
 	public static final int PROGRESS_W = 120;
 	public static final int PROGRESS_H = 10;
 	public static final int PROGRESS_INNER_W = 118;
@@ -48,6 +61,8 @@ public final class Textures {
 	public static final int PROGRESS_CAP = 4;
 	public static final int HEART_BIG_SIZE = 32;
 	public static final int BADGE_SIZE = 16;
+	public static final int VIGNETTE_SIZE = 256;
+	public static final int HALO_SIZE = 64;
 
 	/**
 	 * Отрисовка участка текстуры. Координаты UV — в пикселях текстуры
@@ -64,12 +79,29 @@ public final class Textures {
 		g.blit(tex, x, y, x + w, y + h, 0f, 1f, 0f, 1f);
 	}
 
+	/** Отрисовка текстуры с ARGB-тонированием (используется для виньетки и ореола). */
+	public static void fullTinted(GuiGraphicsExtractor g, Identifier tex,
+			int x, int y, int w, int h, int texW, int texH, int argb) {
+		if (((argb >>> 24) & 0xFF) == 0 || w <= 0 || h <= 0) return;
+		g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0f, 0f, w, h, texW, texH, texW, texH, argb);
+	}
+
+	/** Плавная полноэкранная радиальная виньетка указанного ARGB-цвета. */
+	public static void vignette(GuiGraphicsExtractor g, int screenW, int screenH, int argb) {
+		fullTinted(g, VIGNETTE, 0, 0, screenW, screenH, VIGNETTE_SIZE, VIGNETTE_SIZE, argb);
+	}
+
+	/** Мягкое круглое свечение вокруг точки (cx, cy). */
+	public static void halo(GuiGraphicsExtractor g, int cx, int cy, int radius, int argb) {
+		fullTinted(g, HALO, cx - radius, cy - radius, radius * 2, radius * 2, HALO_SIZE, HALO_SIZE, argb);
+	}
+
 	/** 9-slice: углы 8 px, края и центр растягиваются. */
 	public static void nineSlice(GuiGraphicsExtractor g, Identifier tex, int x, int y, int width, int height) {
 		nineSlice(g, tex, x, y, width, height, PANEL_TEX_SIZE, PANEL_TEX_SIZE, PANEL_BORDER);
 	}
 
-	/** 9-slice для неквадратных текстур (кнопки, вкладки). */
+	/** 9-slice для неквадратных текстур (кнопки, вкладки, капсулы). */
 	public static void nineSlice(GuiGraphicsExtractor g, Identifier tex, int x, int y, int width, int height,
 			int texW, int texH, int border) {
 		int r = border;
@@ -98,16 +130,46 @@ public final class Textures {
 		nineSlice(g, active ? TAB_ACTIVE : TAB, x, y, width, height, TAB_W, TAB_H, TAB_BORDER);
 	}
 
+	/** Бордово-золотая капсула HUD / кнопки инвентаря. */
+	public static void hudPill(GuiGraphicsExtractor g, boolean hovered, int x, int y, int width, int height) {
+		nineSlice(g, hovered ? HUD_PILL_HOVER : HUD_PILL, x, y, width, height,
+				HUD_PILL_W, HUD_PILL_H, HUD_PILL_BORDER);
+	}
+
 	/** Горизонтальное растяжение с фиксированными торцами (полосы прогресса). */
 	public static void hStretch(GuiGraphicsExtractor g, Identifier tex, int x, int y, int width, int height,
 			int texW, int texH, int cap) {
+		if (width <= 0) return;
 		if (width <= cap * 2) {
-			region(g, tex, x, y, x + width, y + height, 0, 0, texW, texH, texW, texH);
+			int left = width / 2;
+			int right = width - left;
+			if (left > 0) region(g, tex, x, y, x + left, y + height, 0, 0, left, texH, texW, texH);
+			if (right > 0) region(g, tex, x + left, y, x + width, y + height, texW - right, 0, texW, texH, texW, texH);
 			return;
 		}
 		region(g, tex, x, y, x + cap, y + height, 0, 0, cap, texH, texW, texH);
 		region(g, tex, x + cap, y, x + width - cap, y + height, cap, 0, texW - cap, texH, texW, texH);
 		region(g, tex, x + width - cap, y, x + width, y + height, texW - cap, 0, texW, texH, texW, texH);
+	}
+
+	/**
+	 * Скруглённая золотая заливка полосы прогресса с мягким переливом.
+	 * Торцы соответствуют скруглению {@link #PROGRESS_FRAME}.
+	 */
+	public static void progressFill(GuiGraphicsExtractor g, int x, int y, int fillW, int h, boolean shimmer) {
+		if (fillW <= 0) return;
+		hStretch(g, PROGRESS_FILL, x, y, fillW, h, PROGRESS_INNER_W, PROGRESS_INNER_H, 3);
+		if (shimmer && fillW >= 12) {
+			float phase = (System.nanoTime() % 2_600_000_000L) / 2_600_000_000f;
+			int bandW = Math.min(26, Math.max(10, fillW / 3));
+			int travel = fillW + bandW;
+			int bx = x - bandW + Math.round(phase * travel);
+			int cx0 = Math.max(x + 2, bx);
+			int cx1 = Math.min(x + fillW - 2, bx + bandW);
+			if (cx1 > cx0) {
+				g.fill(cx0, y + 1, cx1, y + h - 1, 0x3CFFF6D6);
+			}
+		}
 	}
 
 	private static Identifier tex(String name) {

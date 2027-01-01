@@ -52,8 +52,10 @@ public class TransferDialog {
 		graphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, 0x77000000);
 		LivesScreen.drawPanel(graphics, x, y, W, H);
 
-		graphics.centeredText(mc.font, Component.translatable("ninelives.screen.give_to", target.name()),
-				x + W / 2, y + 10, 0xFFFFD980);
+		Component header = target.spectator()
+				? Component.translatable("ninelives.screen.revive_to", target.name())
+				: Component.translatable("ninelives.screen.give_to", target.name());
+		graphics.centeredText(mc.font, header, x + W / 2, y + 10, 0xFFFFD980);
 
 		Component availability = maxAmount > 0
 				? Component.translatable("ninelives.screen.give_available", maxAmount)
@@ -63,8 +65,8 @@ public class TransferDialog {
 
 		// [−] N [+]
 		int midY = y + 42;
-		boolean minusHover = drawStepButton(graphics, x + 34, midY, "−", mouseX, mouseY, amount > 0);
-		boolean plusHover = drawStepButton(graphics, x + W - 34 - STEP, midY, "+", mouseX, mouseY, amount < maxAmount);
+		drawStepButton(graphics, x + 34, midY, "−", mouseX, mouseY, amount > 1);
+		drawStepButton(graphics, x + W - 34 - STEP, midY, "+", mouseX, mouseY, amount < maxAmount);
 		graphics.centeredText(mc.font, Component.translatable("ninelives.screen.give_amount", amount),
 				x + W / 2, midY + 6, 0xFFFFD980);
 
@@ -73,13 +75,29 @@ public class TransferDialog {
 		boolean confirmHover = inside(mouseX, mouseY, x + 14, btnY, 72, 18);
 		boolean confirmEnabled = amount > 0 && maxAmount > 0;
 		Textures.button(graphics, confirmHover && confirmEnabled, x + 14, btnY, 72, 18);
-		graphics.centeredText(mc.font, Component.translatable("ninelives.screen.give_confirm"),
+		Component confirmLabel = Component.translatable(target.spectator()
+				? "ninelives.screen.revive" : "ninelives.screen.give_confirm");
+		graphics.centeredText(mc.font, confirmLabel,
 				x + 50, btnY + 5, confirmEnabled ? (confirmHover ? 0xFFFFFFFF : 0xFFE0D6DA) : 0xFF7A7076);
 
 		boolean cancelHover = inside(mouseX, mouseY, x + W - 86, btnY, 72, 18);
 		Textures.button(graphics, cancelHover, x + W - 86, btnY, 72, 18);
 		graphics.centeredText(mc.font, Component.translatable("ninelives.screen.close"),
 				x + W - 50, btnY + 5, cancelHover ? 0xFFFFFFFF : 0xFFE0D6DA);
+	}
+
+	/** Подтвердить клавишей Enter. */
+	public void confirmIfPossible() {
+		if (amount > 0 && maxAmount > 0) {
+			confirmed = true;
+			close = true;
+		}
+	}
+
+	/** Отменить (Escape). */
+	public void cancel() {
+		confirmed = false;
+		close = true;
 	}
 
 	private boolean drawStepButton(GuiGraphicsExtractor graphics, int x, int y, String label,
@@ -98,10 +116,10 @@ public class TransferDialog {
 		int midY = y + 42;
 		int btnY = y + H - 26;
 
-		if (maxAmount > 0 && inside(mouseX, mouseY, x + 34, midY, STEP, STEP)) {
+		if (amount > 1 && inside(mouseX, mouseY, x + 34, midY, STEP, STEP)) {
 			amount = Math.max(1, amount - 1);
 		}
-		if (inside(mouseX, mouseY, x + W - 34 - STEP, midY, STEP, STEP)) {
+		if (amount < maxAmount && inside(mouseX, mouseY, x + W - 34 - STEP, midY, STEP, STEP)) {
 			amount = Math.min(maxAmount, amount + 1);
 		}
 		if (inside(mouseX, mouseY, x + 14, btnY, 72, 18) && amount > 0 && maxAmount > 0) {

@@ -140,7 +140,7 @@ public class DatapackDialogScreen extends Screen {
 		Component title = Component.translatable("ninelives.datapack.failed");
 		Component message = errorMessage(key);
 		Component close = Component.translatable("ninelives.screen.close");
-		String url = com.reystin.ninelives.NineLives.config().bacapManualUrl;
+		String url = safeManualUrl();
 		Component link = Component.translatable("ninelives.datapack.open_page")
 				.withStyle(s -> s.withColor(0xFF7FE8FF).withUnderlined(true)
 						.withClickEvent(new ClickEvent.OpenUrl(java.net.URI.create(url))));
@@ -211,11 +211,21 @@ public class DatapackDialogScreen extends Screen {
 		int barY = y + 14;
 		Textures.hStretch(graphics, Textures.PROGRESS_FRAME, barX, barY, barW, Textures.PROGRESS_H,
 				Textures.PROGRESS_W, Textures.PROGRESS_H, Textures.PROGRESS_CAP);
+		boolean animate = NLClientConfig.get().animations;
 		int shownPercent = stage == PayloadTypes.DownloadProgressPayload.STAGE_PREPARING ? 0 : percent;
 		int fillW = Math.round((barW - 2) * Math.max(0, Math.min(100, shownPercent)) / 100f);
 		if (fillW > 0) {
-			Textures.full(graphics, Textures.PROGRESS_FILL, barX + 1, barY + 1,
-					fillW, Textures.PROGRESS_INNER_H);
+			Textures.progressFill(graphics, barX + 1, barY + 1, fillW, Textures.PROGRESS_INNER_H, animate);
+		} else if (animate) {
+			// Бегущий золотой импульс на этапе подготовки (0%).
+			float phase = (System.nanoTime() % 1_600_000_000L) / 1_600_000_000f;
+			int innerW = barW - 2;
+			int bandW = Math.max(24, innerW / 4);
+			int bx = barX + 1 + Math.round((innerW - bandW) * phase);
+			Textures.progressFill(graphics, bx, barY + 1, bandW, Textures.PROGRESS_INNER_H, false);
+		}
+		if (NLClientConfig.get().particles) {
+			Textures.halo(graphics, px + pw / 2, barY + Textures.PROGRESS_H + 16, 12, 0x44FFD980);
 		}
 		Textures.full(graphics, Textures.HEART_FULL, px + pw / 2 - 5, barY + Textures.PROGRESS_H + 12, 9, 9);
 	}
@@ -228,16 +238,28 @@ public class DatapackDialogScreen extends Screen {
 				hover ? 0xFFFFFFFF : 0xFFE0D6DA);
 	}
 
-	/** Тот же набор аргументов, что у серверного errorArgs. */
+	/** Короткая метка вместо сырого URL: кликабельная ссылка уже показана строкой ниже. */
 	private static Component errorMessage(String key) {
-		String url = com.reystin.ninelives.NineLives.config().bacapManualUrl;
+		Component linkLabel = Component.translatable("ninelives.bacap.manual_short");
 		String detail = lastErrorDetail == null || lastErrorDetail.isEmpty() ? "?" : lastErrorDetail;
 		return switch (key) {
 			case "ninelives.bacap.fail_no_version" -> Component.translatable(key,
-					net.minecraft.SharedConstants.getCurrentVersion().name(), url);
-			case "ninelives.bacap.fail_download" -> Component.translatable(key, detail, url);
-			default -> Component.translatable(key, url);
+					net.minecraft.SharedConstants.getCurrentVersion().name(), linkLabel);
+			case "ninelives.bacap.fail_download" -> Component.translatable(key, detail, linkLabel);
+			default -> Component.translatable(key, linkLabel);
 		};
+	}
+
+	private static String safeManualUrl() {
+		String raw = com.reystin.ninelives.NineLives.config().bacapManualUrl;
+		try {
+			if (raw != null && !raw.isBlank()) {
+				java.net.URI.create(raw);
+				return raw;
+			}
+		} catch (Exception ignored) {
+		}
+		return "https://modrinth.com/datapack/blazeandcaves-advancements-pack";
 	}
 
 	@Override
@@ -269,7 +291,7 @@ public class DatapackDialogScreen extends Screen {
 	private void openManualPage() {
 		try {
 			net.minecraft.client.gui.screens.ConfirmLinkScreen.confirmLinkNow(this,
-					java.net.URI.create(com.reystin.ninelives.NineLives.config().bacapManualUrl));
+					java.net.URI.create(safeManualUrl()));
 		} catch (Exception ignored) {
 		}
 	}

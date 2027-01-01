@@ -120,6 +120,9 @@ public class ModeSelectScreen extends Screen {
 			graphics.centeredText(mc.font, line, x + w / 2, lineY, 0xFFB9AAB0);
 			lineY += 10;
 		}
+		if (hovered && NLClientConfig.get().particles) {
+			Textures.halo(graphics, x + w / 2, y + h - 15, 16, 0x66FFD980);
+		}
 		Textures.full(graphics, icon, x + w / 2 - 5, y + h - 20, 10, 10);
 	}
 

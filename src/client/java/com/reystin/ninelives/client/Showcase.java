@@ -1,6 +1,7 @@
 package com.reystin.ninelives.client;
 
 import com.reystin.ninelives.NineLives;
+import com.reystin.ninelives.client.ui.ConfigScreen;
 import com.reystin.ninelives.client.ui.DatapackDialogScreen;
 import com.reystin.ninelives.client.ui.LivesScreen;
 import com.reystin.ninelives.client.ui.ModeSelectScreen;
@@ -211,6 +212,18 @@ public final class Showcase {
 				}
 				if (tick >= 30) {
 					snap(mc, "ninelives_datapack_progress");
+					mc.gui.setScreen(new ConfigScreen(null));
+					log("config screen");
+					next();
+				}
+			}
+			case 10 -> {
+				if (tick >= 8) {
+					cleanOverlays(mc);
+					parkCursor(mc);
+				}
+				if (tick >= 25) {
+					snap(mc, "ninelives_config");
 					log("done, stopping");
 					mc.stop();
 				}

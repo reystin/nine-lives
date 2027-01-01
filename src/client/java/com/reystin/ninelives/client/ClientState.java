@@ -21,9 +21,6 @@ public final class ClientState {
 	/** Последние данные экрана жизней. */
 	public static volatile PayloadTypes.ScreenDataPayload screenData;
 
-	/** Конец красного мерцания краёв (мс, System.nanoTime). */
-	public static long vignetteUntilNanos;
-
 	/** Активные летящие сердца (анимация передачи). */
 	public static final List<FlyingHeart> flyingHearts = new ArrayList<>();
 
@@ -37,43 +34,90 @@ public final class ClientState {
 	/** Колбэк после обновления данных экрана (когда экран ждёт). */
 	public static Consumer<PayloadTypes.ScreenDataPayload> screenDataListener;
 
-	// Эффекты получения/потери/завершения прогресса.
+	// Событийная радиальная виньетка (потеря / получение / возрождение).
+	private static int vignetteRgb = 0xFF2233;
+	private static long vignetteStartNanos;
+	private static long vignetteDurationNanos;
+	private static float vignettePeakAlpha;
+	private static boolean vignettePulsing;
+
+	// Момент перехода в спектатор (для 3-секундного кинематографичного интро).
+	private static long eliminatedAtNanos;
+
+	// Эффекты получения/потери/завершения прогресса/HUD-попа.
 	private static long gainAtNanos;
 	private static long lossAtNanos;
 	private static long progressFlashAtNanos;
+	private static long hudPopAtNanos;
 	private static int lastLives = -1;
 	private static int lastProgress = -1;
+	private static boolean lastEliminated;
 
-	private static final long GAIN_DURATION = 900_000_000L;
-	private static final long LOSS_DURATION = 1_100_000_000L;
-	private static final long PROGRESS_DURATION = 800_000_000L;
+	private static final long GAIN_DURATION = 950_000_000L;
+	private static final long LOSS_DURATION = 1_150_000_000L;
+	private static final long PROGRESS_DURATION = 850_000_000L;
+	private static final long HUD_POP_DURATION = 420_000_000L;
 
 	public static synchronized void onSync(PayloadTypes.SyncPayload payload) {
+		long now = System.nanoTime();
 		if (lastLives >= 0) {
 			if (payload.lives() > lastLives) {
-				gainAtNanos = System.nanoTime();
+				gainAtNanos = now;
+				hudPopAtNanos = now;
 			} else if (payload.lives() < lastLives) {
-				lossAtNanos = System.nanoTime();
+				lossAtNanos = now;
+				hudPopAtNanos = now;
 			} else if (payload.progress() < lastProgress) {
 				// Прогресс перескочил через порог, но жизнь ещё не пришла в этом пакете.
-				progressFlashAtNanos = System.nanoTime();
+				progressFlashAtNanos = now;
 			}
+			if (payload.eliminated() && !lastEliminated) {
+				eliminatedAtNanos = now;
+			} else if (!payload.eliminated()) {
+				eliminatedAtNanos = 0L;
+			}
+		} else if (payload.eliminated()) {
+			// Зашли в мир уже выбывшим — сразу показываем компактный баннер без интро-затемнения.
+			eliminatedAtNanos = now - 5_000_000_000L;
 		}
 		lastLives = payload.lives();
 		lastProgress = payload.progress();
+		lastEliminated = payload.eliminated();
 		sync = payload;
 	}
 
 	public static synchronized void triggerGain() {
-		gainAtNanos = System.nanoTime();
+		long now = System.nanoTime();
+		gainAtNanos = now;
+		hudPopAtNanos = now;
 	}
 
 	public static synchronized void triggerLoss() {
-		lossAtNanos = System.nanoTime();
+		long now = System.nanoTime();
+		lossAtNanos = now;
+		hudPopAtNanos = now;
 	}
 
 	public static synchronized void triggerProgressFlash() {
 		progressFlashAtNanos = System.nanoTime();
+	}
+
+	public static synchronized void markEliminatedNow() {
+		eliminatedAtNanos = System.nanoTime();
+		lastEliminated = true;
+	}
+
+	public static synchronized void clearEliminated() {
+		eliminatedAtNanos = 0L;
+		lastEliminated = false;
+	}
+
+	/** Сколько секунд прошло с момента выбывания (>= 5.0 если вошли уже выбывшим). */
+	public static float eliminatedElapsedSeconds() {
+		if (eliminatedAtNanos == 0L) return 5.0f;
+		long elapsed = System.nanoTime() - eliminatedAtNanos;
+		if (elapsed <= 0L) return 0f;
+		return elapsed / 1_000_000_000f;
 	}
 
 	/** 1 в момент события, плавно к 0. */
@@ -89,6 +133,10 @@ public final class ClientState {
 		return decay(progressFlashAtNanos, PROGRESS_DURATION);
 	}
 
+	public static float hudPopEffect() {
+		return decay(hudPopAtNanos, HUD_POP_DURATION);
+	}
+
 	private static float decay(long startNanos, long durationNanos) {
 		if (startNanos == 0) return 0f;
 		long elapsed = System.nanoTime() - startNanos;
@@ -97,19 +145,30 @@ public final class ClientState {
 		return (1f - t) * (1f - t);
 	}
 
-	public static void triggerVignette(long durationNanos) {
-		vignetteUntilNanos = System.nanoTime() + durationNanos;
+	public static synchronized void triggerVignette(int rgb, long durationNanos, float peakAlpha, boolean pulsing) {
+		vignetteRgb = rgb & 0x00FFFFFF;
+		vignetteStartNanos = System.nanoTime();
+		vignetteDurationNanos = Math.max(1L, durationNanos);
+		vignettePeakAlpha = Math.max(0f, Math.min(1f, peakAlpha));
+		vignettePulsing = pulsing;
 	}
 
-	public static float vignetteAlpha() {
-		long now = System.nanoTime();
-		if (now >= vignetteUntilNanos) return 0f;
-		long left = vignetteUntilNanos - now;
-		double seconds = left / 1_000_000_000.0;
-		// Пульсирующее затухание: 3 вспышки за ~2 секунды.
-		double pulse = 0.55 + 0.45 * Math.sin(seconds * 12.0);
-		double fade = Math.min(1.0, seconds / 2.5);
-		return (float) (0.45 * pulse * fade);
+	/** Текущий ARGB событийной виньетки (или 0 если не активна). */
+	public static synchronized int eventVignetteArgb() {
+		if (vignetteStartNanos == 0L || vignetteDurationNanos <= 0L) return 0;
+		long elapsed = System.nanoTime() - vignetteStartNanos;
+		if (elapsed < 0L || elapsed >= vignetteDurationNanos) return 0;
+		float t = elapsed / (float) vignetteDurationNanos;
+		// Быстрый вход (12% времени) и плавное затухание.
+		float env = t < 0.12f ? (t / 0.12f) : (1f - (t - 0.12f) / 0.88f);
+		env = env * env;
+		float mod = 1f;
+		if (vignettePulsing) {
+			double secs = elapsed / 1_000_000_000.0;
+			mod = (float) (0.68 + 0.32 * Math.sin(secs * 11.0));
+		}
+		int alpha = Math.max(0, Math.min(255, Math.round(vignettePeakAlpha * env * mod * 255f)));
+		return alpha == 0 ? 0 : (alpha << 24) | vignetteRgb;
 	}
 
 	/** Новый вход/выход: данные предыдущего сервера не должны просачиваться. */
@@ -118,10 +177,15 @@ public final class ClientState {
 		screenData = null;
 		lastLives = -1;
 		lastProgress = -1;
+		lastEliminated = false;
+		eliminatedAtNanos = 0L;
 		gainAtNanos = 0;
 		lossAtNanos = 0;
 		progressFlashAtNanos = 0;
-		vignetteUntilNanos = 0;
+		hudPopAtNanos = 0;
+		vignetteStartNanos = 0;
+		vignetteDurationNanos = 0;
+		vignettePeakAlpha = 0;
 		flyingHearts.clear();
 		downloadStage = -1;
 		downloadPercent = 0;
@@ -134,13 +198,15 @@ public final class ClientState {
 		public final String from;
 		public final String to;
 		public final int amount;
+		public final boolean incoming;
 		public final long startNanos;
-		public final long durationNanos = 1_400_000_000L;
+		public final long durationNanos = 1_650_000_000L;
 
-		public FlyingHeart(String from, String to, int amount) {
+		public FlyingHeart(String from, String to, int amount, boolean incoming) {
 			this.from = from;
 			this.to = to;
 			this.amount = amount;
+			this.incoming = incoming;
 			this.startNanos = System.nanoTime();
 		}
 
