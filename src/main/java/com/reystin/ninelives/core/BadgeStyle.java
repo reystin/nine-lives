@@ -38,6 +38,18 @@ public record BadgeStyle(
 		return new BadgeStyle(pos, fx, h, s, sp, glow);
 	}
 
+	/**
+	 * На сколько блоков поднять ник игрока, чтобы он не перекрывался с 3D-бейджем.
+	 */
+	public double nametagLift() {
+		BadgeStyle s = sanitized();
+		return switch (s.position) {
+			case ABOVE_HEAD -> Math.max(0.28, 0.52 * s.scale + Math.max(0.0, s.heightOffset));
+			case ORBIT_HEAD -> s.heightOffset > 0.15f ? (s.heightOffset - 0.15) : 0.0;
+			case SHOULDER_RIGHT, BACK_HALO -> 0.0;
+		};
+	}
+
 	private static float clampFinite(float value, float fallback, float min, float max) {
 		if (!Float.isFinite(value)) return fallback;
 		return Math.max(min, Math.min(max, value));

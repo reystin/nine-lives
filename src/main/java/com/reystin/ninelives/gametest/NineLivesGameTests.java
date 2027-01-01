@@ -1213,4 +1213,42 @@ public class NineLivesGameTests {
 		}
 		helper.succeed();
 	}
+
+	/** Сдвиг ника над головой зависит от позиции, масштаба и смещения по высоте, никогда не уходя в минус. */
+	@GameTest
+	public void badgeStyleNametagLiftRespectsPositionScaleAndHeight(GameTestHelper helper) {
+		double defLift = com.reystin.ninelives.core.BadgeStyle.DEFAULT.nametagLift();
+		isTrue(helper, defLift >= 0.50 && defLift <= 0.56, "default ABOVE_HEAD lift ~0.52, got " + defLift);
+
+		double maxLift = new com.reystin.ninelives.core.BadgeStyle(
+				com.reystin.ninelives.core.BadgeStyle.Position.ABOVE_HEAD,
+				com.reystin.ninelives.core.BadgeStyle.Effect.SPARKLES, 0.60f, 1.50f, 1.0f, true).nametagLift();
+		isTrue(helper, maxLift > 1.30 && maxLift > defLift, "tall/large ABOVE_HEAD lift scales up, got " + maxLift);
+
+		double lowLift = new com.reystin.ninelives.core.BadgeStyle(
+				com.reystin.ninelives.core.BadgeStyle.Position.ABOVE_HEAD,
+				com.reystin.ninelives.core.BadgeStyle.Effect.NONE, -0.30f, 0.60f, 0.0f, false).nametagLift();
+		isTrue(helper, lowLift >= 0.28, "small/low ABOVE_HEAD keeps minimum clearance, got " + lowLift);
+
+		double shoulderLift = new com.reystin.ninelives.core.BadgeStyle(
+				com.reystin.ninelives.core.BadgeStyle.Position.SHOULDER_RIGHT,
+				com.reystin.ninelives.core.BadgeStyle.Effect.HALO_RING, 0.60f, 1.50f, 1.0f, true).nametagLift();
+		eq(helper, 0.0, shoulderLift, "SHOULDER_RIGHT does not lift nametag");
+
+		double backLift = new com.reystin.ninelives.core.BadgeStyle(
+				com.reystin.ninelives.core.BadgeStyle.Position.BACK_HALO,
+				com.reystin.ninelives.core.BadgeStyle.Effect.ORBIT_RUNES, 0.60f, 1.50f, 1.0f, true).nametagLift();
+		eq(helper, 0.0, backLift, "BACK_HALO does not lift nametag");
+
+		double orbitLow = new com.reystin.ninelives.core.BadgeStyle(
+				com.reystin.ninelives.core.BadgeStyle.Position.ORBIT_HEAD,
+				com.reystin.ninelives.core.BadgeStyle.Effect.SPARKLES, 0.0f, 1.0f, 1.0f, true).nametagLift();
+		eq(helper, 0.0, orbitLow, "ORBIT_HEAD at height 0 does not lift nametag");
+
+		double orbitHigh = new com.reystin.ninelives.core.BadgeStyle(
+				com.reystin.ninelives.core.BadgeStyle.Position.ORBIT_HEAD,
+				com.reystin.ninelives.core.BadgeStyle.Effect.SPARKLES, 0.60f, 1.0f, 1.0f, true).nametagLift();
+		isTrue(helper, orbitHigh > 0.35, "raised ORBIT_HEAD lifts nametag, got " + orbitHigh);
+		helper.succeed();
+	}
 }

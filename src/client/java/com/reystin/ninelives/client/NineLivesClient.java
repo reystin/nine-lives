@@ -3,16 +3,19 @@ package com.reystin.ninelives.client;
 import com.reystin.ninelives.NineLives;
 import com.reystin.ninelives.client.compat.BetterAdvancementsCompat;
 import com.reystin.ninelives.client.hud.HudElements;
+import com.reystin.ninelives.client.render.OverheadBadgeRenderLayer;
 import com.reystin.ninelives.client.ui.InventoryButton;
 import com.reystin.ninelives.client.ui.LivesScreen;
 import com.reystin.ninelives.config.NLClientConfig;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -38,6 +41,13 @@ public class NineLivesClient implements ClientModInitializer {
 		HudElements.register();
 		BetterAdvancementsCompat.register();
 		Showcase.init();
+
+		// 3D-бейджи над/вокруг скинов игроков (регистрируется на обеих моделях скина: wide и slim).
+		LivingEntityRenderLayerRegistrationCallback.EVENT.register((entityType, renderer, helper, context) -> {
+			if (renderer instanceof AvatarRenderer<?> avatarRenderer) {
+				helper.register(new OverheadBadgeRenderLayer(avatarRenderer));
+			}
+		});
 
 		// Клавиша O: игнорируется, если игрок полностью отключил мод (OPTED_OUT).
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
