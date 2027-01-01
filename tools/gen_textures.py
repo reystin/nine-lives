@@ -16,8 +16,10 @@ from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "src/client/resources/assets/ninelives/textures/gui"
+ENTITY_OUT = ROOT / "src/client/resources/assets/ninelives/textures/entity"
 PREVIEW = ROOT / "build/texture_preview.png"
 OUT.mkdir(parents=True, exist_ok=True)
+ENTITY_OUT.mkdir(parents=True, exist_ok=True)
 
 DARK = (37, 7, 13, 255)
 DARK2 = (26, 5, 9, 255)
@@ -480,6 +482,40 @@ def icon_shield() -> Image.Image:
                 px[x, y] = (116, 220, 248, 255)
             else:
                 px[x, y] = (74, 174, 214, 255)
+    return img
+
+
+def icon_check() -> Image.Image:
+    """Chunky 9x9 Minecraft-style pixel checkmark with crisp dark pixel outline."""
+    body = [
+        ".........",
+        ".........",
+        ".......W.",
+        "......WL.",
+        ".W...WL..",
+        ".LW.WL...",
+        "..LWL....",
+        "...L.....",
+        ".........",
+    ]
+    pal = {
+        "W": (255, 255, 255, 255),
+        "L": (222, 218, 224, 255),
+        "o": (26, 5, 9, 255),
+    }
+    img = Image.new("RGBA", (9, 9), (0, 0, 0, 0))
+    px = img.load()
+    for y in range(9):
+        for x in range(9):
+            ch = body[y][x]
+            if ch != ".":
+                px[x, y] = pal[ch]
+                continue
+            if any(
+                0 <= x + dx < 9 and 0 <= y + dy < 9 and body[y + dy][x + dx] != "."
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+            ):
+                px[x, y] = pal["o"]
     return img
 
 
@@ -980,6 +1016,186 @@ def badge_cheated_death() -> Image.Image:
 
 
 # ---------------------------------------------------------------------------
+# 3D overhead badge 128x128 entity diffuse & emissive atlases (4x4 grid of 32x32 tiles)
+# ---------------------------------------------------------------------------
+
+def _voxel_tile(
+    base: tuple[int, int, int],
+    dark: tuple[int, int, int],
+    light: tuple[int, int, int],
+    highlight: tuple[int, int, int],
+    pattern: str = "metal",
+    seed: int = 0,
+) -> Image.Image:
+    """Author a 32x32 Minecraft-style pixel-art material swatch with soft organic grain."""
+    size = 32
+    arr = np.zeros((size, size, 4), dtype=np.uint8)
+
+    def mix(a: tuple[int, int, int], b: tuple[int, int, int], t: float) -> tuple[int, int, int]:
+        return (
+            int(a[0] + (b[0] - a[0]) * t),
+            int(a[1] + (b[1] - a[1]) * t),
+            int(a[2] + (b[2] - a[2]) * t),
+        )
+
+    mid_dark = mix(base, dark, 0.45)
+    mid_light = mix(base, light, 0.45)
+
+    for y in range(size):
+        for x in range(size):
+            h = ((x * 73856093) ^ (y * 19349663) ^ (seed * 83492791)) & 0xFF
+            h2 = (((x + 7) * 2654435761) ^ ((y + 13) * 2246822519) ^ (seed * 3266489917)) & 0xFF
+            if pattern == "crystal":
+                # Subtle faceted diamond blocks (no harsh stripes).
+                fx, fy = x % 8, y % 8
+                if (fx + fy) <= 2 and h > 95:
+                    col = highlight if (fx + fy) == 0 else light
+                elif (fx + fy) >= 12:
+                    col = dark if h < 120 else mid_dark
+                elif h > 195:
+                    col = mid_light
+                elif h < 45:
+                    col = mid_dark
+                else:
+                    col = base
+            elif pattern == "fire":
+                # Molten vertical embers & warm flickering pixel noise.
+                if h > 215 or (h2 > 220 and y % 4 < 2):
+                    col = highlight
+                elif h > 145:
+                    col = light
+                elif h < 52:
+                    col = dark
+                elif h < 105:
+                    col = mid_dark
+                else:
+                    col = base
+            elif pattern == "scales":
+                # Subtle Ender Dragon obsidian tile scales.
+                edge = (x % 4 == 0 and y % 2 == 0) or (y % 4 == 0 and x % 2 == 0)
+                if edge:
+                    col = mid_dark if h > 90 else dark
+                elif h > 225:
+                    col = light
+                elif h > 180:
+                    col = mid_light
+                elif h < 38:
+                    col = dark
+                else:
+                    col = base
+            elif pattern == "solid_glow":
+                # Smooth luminous core with subtle pixel shimmer.
+                if h > 222:
+                    col = highlight
+                elif h > 160:
+                    col = light
+                elif h < 32:
+                    col = mid_dark
+                else:
+                    col = base
+            else:  # metal / glossy velvet
+                # Clean Minecraft gold/metal mottled pixel grain.
+                if h > 234:
+                    col = highlight
+                elif h > 175:
+                    col = light if h2 > 140 else mid_light
+                elif h < 32:
+                    col = dark if h2 < 90 else mid_dark
+                elif h < 85:
+                    col = mid_dark
+                else:
+                    col = base
+            arr[y, x, :3] = col
+            arr[y, x, 3] = 255
+    return Image.fromarray(arr, "RGBA")
+
+
+def badges_3d_atlases() -> tuple[Image.Image, Image.Image]:
+    """Build aligned 128x128 diffuse & emissive 3D badge atlases (4x4 grid of 32x32 tiles)."""
+    diffuse = Image.new("RGBA", (128, 128), (0, 0, 0, 255))
+    emissive = Image.new("RGBA", (128, 128), (0, 0, 0, 255))
+
+    # (col, row): (diffuse_tile, emissive_tile_or_None)
+    tiles: dict[tuple[int, int], tuple[Image.Image, Image.Image | None]] = {
+        # Row 0: Bronze Spark (tier_20) & Emerald Gem (tier_40)
+        (0, 0): (
+            _voxel_tile((208, 132, 58), (128, 68, 26), (242, 178, 96), (255, 224, 152), "metal", 11),
+            None,
+        ),
+        (1, 0): (
+            _voxel_tile((255, 232, 156), (232, 178, 86), (255, 246, 204), (255, 255, 236), "solid_glow", 12),
+            _voxel_tile((235, 195, 108), (185, 135, 58), (255, 226, 152), (255, 248, 204), "solid_glow", 12),
+        ),
+        (2, 0): (
+            _voxel_tile((32, 186, 88), (14, 104, 48), (82, 226, 128), (156, 250, 184), "crystal", 21),
+            None,
+        ),
+        (3, 0): (
+            _voxel_tile((98, 244, 146), (40, 204, 100), (168, 255, 196), (232, 255, 238), "crystal", 22),
+            _voxel_tile((72, 232, 124), (32, 172, 82), (144, 255, 178), (214, 255, 224), "solid_glow", 22),
+        ),
+        # Row 1: Amethyst Crystal (tier_60) & Blaze Flame (tier_80)
+        (0, 1): (
+            _voxel_tile((150, 78, 224), (78, 32, 134), (192, 128, 248), (228, 184, 255), "crystal", 31),
+            None,
+        ),
+        (1, 1): (
+            _voxel_tile((208, 148, 255), (154, 92, 226), (234, 198, 255), (252, 238, 255), "crystal", 32),
+            _voxel_tile((178, 112, 245), (118, 62, 188), (216, 168, 255), (245, 222, 255), "solid_glow", 32),
+        ),
+        (2, 1): (
+            _voxel_tile((238, 106, 24), (176, 40, 14), (255, 166, 44), (255, 218, 86), "fire", 41),
+            _voxel_tile((226, 92, 18), (158, 34, 10), (255, 152, 36), (255, 204, 72), "fire", 41),
+        ),
+        (3, 1): (
+            _voxel_tile((255, 206, 68), (228, 144, 30), (255, 238, 132), (255, 252, 208), "fire", 42),
+            _voxel_tile((255, 196, 56), (216, 132, 22), (255, 232, 120), (255, 250, 198), "solid_glow", 42),
+        ),
+        # Row 2: Master Crown (tier_100) & Heartkeeper
+        (0, 2): (
+            _voxel_tile((226, 174, 58), (148, 104, 28), (252, 214, 104), (255, 242, 172), "metal", 51),
+            None,
+        ),
+        (1, 2): (
+            _voxel_tile((255, 222, 114), (206, 152, 48), (255, 242, 174), (255, 252, 220), "solid_glow", 52),
+            _voxel_tile((244, 204, 96), (186, 138, 44), (255, 232, 152), (255, 248, 206), "solid_glow", 52),
+        ),
+        (2, 2): (
+            _voxel_tile((168, 26, 48), (92, 14, 28), (224, 52, 76), (255, 124, 142), "crystal", 53),
+            _voxel_tile((220, 36, 62), (148, 18, 36), (255, 76, 102), (255, 156, 170), "solid_glow", 53),
+        ),
+        (3, 2): (
+            _voxel_tile((226, 68, 106), (146, 28, 56), (252, 126, 158), (255, 192, 212), "metal", 61),
+            _voxel_tile((196, 54, 88), (126, 22, 48), (242, 112, 146), (255, 178, 202), "solid_glow", 61),
+        ),
+        # Row 3: Dragon Slayer & White Tinted Effect Tile
+        (0, 3): (
+            _voxel_tile((36, 26, 48), (18, 12, 26), (56, 40, 74), (82, 56, 108), "scales", 71),
+            None,
+        ),
+        (1, 3): (
+            _voxel_tile((74, 62, 88), (44, 34, 56), (108, 94, 124), (146, 128, 166), "metal", 72),
+            None,
+        ),
+        (2, 3): (
+            _voxel_tile((224, 72, 255), (156, 36, 212), (248, 142, 255), (255, 220, 255), "solid_glow", 73),
+            _voxel_tile((232, 78, 255), (172, 42, 226), (252, 154, 255), (255, 232, 255), "solid_glow", 73),
+        ),
+        (3, 3): (
+            _voxel_tile((244, 244, 244), (214, 214, 214), (252, 252, 252), (255, 255, 255), "solid_glow", 81),
+            _voxel_tile((244, 244, 244), (214, 214, 214), (252, 252, 252), (255, 255, 255), "solid_glow", 81),
+        ),
+    }
+
+    for (col, row), (d_tile, e_tile) in tiles.items():
+        diffuse.paste(d_tile, (col * 32, row * 32))
+        if e_tile is not None:
+            emissive.paste(e_tile, (col * 32, row * 32))
+
+    return diffuse, emissive
+
+
+# ---------------------------------------------------------------------------
 
 def main() -> None:
     assets: dict[str, Image.Image] = {}
@@ -1004,6 +1220,7 @@ def main() -> None:
     assets["halo.png"] = halo()
     assets["icon_gear.png"] = icon_gear()
     assets["icon_shield.png"] = icon_shield()
+    assets["icon_check.png"] = icon_check()
     assets["badge_tier_20.png"] = badge_tier_20()
     assets["badge_tier_40.png"] = badge_tier_40()
     assets["badge_tier_60.png"] = badge_tier_60()
@@ -1015,6 +1232,12 @@ def main() -> None:
 
     for name, image in assets.items():
         image.save(OUT / name)
+
+    badges_3d, badges_3d_emissive = badges_3d_atlases()
+    badges_3d.save(ENTITY_OUT / "badges_3d.png")
+    badges_3d_emissive.save(ENTITY_OUT / "badges_3d_emissive.png")
+    assets["entity/badges_3d.png"] = badges_3d
+    assets["entity/badges_3d_emissive.png"] = badges_3d_emissive
 
     names = list(assets)
     cols = 4
