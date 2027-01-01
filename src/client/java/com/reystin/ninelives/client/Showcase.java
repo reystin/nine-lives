@@ -1,16 +1,22 @@
 package com.reystin.ninelives.client;
 
 import com.reystin.ninelives.NineLives;
+import com.reystin.ninelives.advancement.NineLivesAdvancements;
 import com.reystin.ninelives.client.hud.Textures;
 import com.reystin.ninelives.client.ui.AdvancementJump;
+import com.reystin.ninelives.client.ui.ClientPlayBridge;
 import com.reystin.ninelives.client.ui.CompletionChoiceScreen;
 import com.reystin.ninelives.client.ui.ConfigScreen;
 import com.reystin.ninelives.client.ui.DatapackDialogScreen;
 import com.reystin.ninelives.client.ui.LivesScreen;
 import com.reystin.ninelives.client.ui.ModeSelectScreen;
+import com.reystin.ninelives.core.Badge;
+import com.reystin.ninelives.core.BadgeStyle;
+import com.reystin.ninelives.core.LivesManager;
 import com.reystin.ninelives.net.PayloadTypes;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -271,6 +277,79 @@ public final class Showcase {
 				}
 				if (tick >= 24) {
 					snap(mc, "ninelives_tree_jump");
+					mc.gui.setScreen(new ConfigScreen(null, ConfigScreen.Tab.BADGE_3D));
+					log("config 3d tab");
+					next();
+				}
+			}
+			case 14 -> {
+				if (tick >= 8) {
+					cleanOverlays(mc);
+					parkCursor(mc);
+				}
+				if (tick >= 24) {
+					snap(mc, "ninelives_config_3d");
+					mc.gui.setScreen(null);
+					// Разблокируем все бейджи для 3D-превью в F5 (вид спереди).
+					java.util.UUID playerId = mc.player.getUUID();
+					server.execute(() -> {
+						var sp = server.getPlayerList().getPlayer(playerId);
+						if (sp != null) {
+							for (Badge b : Badge.ALL) {
+								NineLivesAdvancements.unlockBadge(sp, b);
+							}
+							LivesManager.setActiveBadge(sp, Badge.TIER_100.id);
+						}
+					});
+					ClientPlayBridge.setBadgeStyle(new BadgeStyle(
+							BadgeStyle.Position.ABOVE_HEAD, BadgeStyle.Effect.HALO_RING, 0.0f, 1.0f, 1.0f, true));
+					// Выравниваем камеру по горизонту, чтобы в F5 был чистый фронтальный ракурс.
+					mc.player.setXRot(6.0f);
+					mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+					log("badge3d: crown + halo");
+					next();
+				}
+			}
+			case 15 -> {
+				if (tick >= 8) {
+					cleanOverlays(mc);
+					parkCursor(mc);
+					ClientState.hudFloats.clear();
+				}
+				if (tick >= 28) {
+					snap(mc, "ninelives_badge3d_crown_halo");
+					ClientPlayBridge.selectBadge(Badge.DRAGON_SLAYER.id);
+					ClientPlayBridge.setBadgeStyle(new BadgeStyle(
+							BadgeStyle.Position.SHOULDER_RIGHT, BadgeStyle.Effect.SPARKLES, 0.0f, 1.0f, 1.0f, true));
+					log("badge3d: dragon + shoulder + sparkles");
+					next();
+				}
+			}
+			case 16 -> {
+				if (tick >= 8) {
+					cleanOverlays(mc);
+					parkCursor(mc);
+					ClientState.hudFloats.clear();
+				}
+				if (tick >= 28) {
+					snap(mc, "ninelives_badge3d_dragon_shoulder");
+					ClientPlayBridge.selectBadge(Badge.HEARTKEEPER.id);
+					ClientPlayBridge.setBadgeStyle(new BadgeStyle(
+							BadgeStyle.Position.ABOVE_HEAD, BadgeStyle.Effect.ORBIT_RUNES, 0.0f, 1.0f, 1.0f, true));
+					log("badge3d: heartkeeper + orbit_runes");
+					next();
+				}
+			}
+			case 17 -> {
+				if (tick >= 8) {
+					cleanOverlays(mc);
+					parkCursor(mc);
+					ClientState.hudFloats.clear();
+				}
+				if (tick >= 28) {
+					snap(mc, "ninelives_badge3d_heart_runes");
+					mc.options.setCameraType(CameraType.FIRST_PERSON);
+					ClientPlayBridge.setBadgeStyle(BadgeStyle.DEFAULT);
 					log("done, stopping");
 					mc.stop();
 				}
@@ -366,7 +445,22 @@ public final class Showcase {
 		double cardY = (gh / 2.0 + 8.0 * effScale) * guiScale;
 		double applyX = (gw / 2.0) * guiScale;
 		double applyY = (gh / 2.0 + 97.0 * effScale) * guiScale;
-		var lmb = new net.minecraft.client.input.MouseButtonInfo(0, 0);
+		var lmb = new net.minecraft.client.input.MouseButtonInfo(
+				com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT, 0);
+		var rmb = new net.minecraft.client.input.MouseButtonInfo(
+				com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT, 0);
+
+		// A / D / Enter и ПКМ не должны выбирать карточку или подтверждать выбор.
+		s.keyPressed(new net.minecraft.client.input.KeyEvent(
+				com.mojang.blaze3d.platform.InputConstants.KEY_A, 0, 0));
+		s.keyPressed(new net.minecraft.client.input.KeyEvent(
+				com.mojang.blaze3d.platform.InputConstants.KEY_D, 0, 0));
+		s.keyPressed(new net.minecraft.client.input.KeyEvent(
+				com.mojang.blaze3d.platform.InputConstants.KEY_RETURN, 0, 0));
+		mc.mouseHandler.onMove(win.handle(), leftX, cardY, 0, 0);
+		mc.mouseHandler.onButton(win.handle(), rmb, 1);
+		mc.mouseHandler.onButton(win.handle(), rmb, 0);
+		int afterIgnoredInputs = s.selectedChoice();
 
 		mc.mouseHandler.onMove(win.handle(), leftX, cardY, 0, 0);
 		mc.mouseHandler.onButton(win.handle(), lmb, 1);
@@ -383,11 +477,13 @@ public final class Showcase {
 		mc.mouseHandler.onButton(win.handle(), lmb, 0);
 		boolean closed = mc.gui.screen() == null;
 
-		log("completion click check: afterLeft=" + afterLeft
+		log("completion click check: afterIgnored=" + afterIgnoredInputs
+				+ " afterLeft=" + afterLeft
 				+ " afterRight=" + afterRight + " closedAfterApply=" + closed);
-		if (afterLeft != 0 || afterRight != 1 || !closed) {
-			throw new IllegalStateException("CompletionChoiceScreen click check failed: afterLeft="
-					+ afterLeft + ", afterRight=" + afterRight + ", closed=" + closed);
+		if (afterIgnoredInputs != -1 || afterLeft != 0 || afterRight != 1 || !closed) {
+			throw new IllegalStateException("CompletionChoiceScreen click check failed: afterIgnored="
+					+ afterIgnoredInputs + ", afterLeft=" + afterLeft
+					+ ", afterRight=" + afterRight + ", closed=" + closed);
 		}
 	}
 

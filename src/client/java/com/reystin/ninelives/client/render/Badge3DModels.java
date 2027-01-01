@@ -516,13 +516,13 @@ public final class Badge3DModels {
 	private static ModelPart buildHaloRing() {
 		MeshDefinition mesh = new MeshDefinition();
 		PartDefinition root = mesh.getRoot();
-		// 8 скошенных воксельных сегментов по окружности радиуса 7.2px (эффект HALO_RING)
+		// 8 скошенных воксельных сегментов по окружности радиуса 6.8px (эффект HALO_RING)
 		for (int i = 0; i < 8; i++) {
 			float angle = (float) (i * Math.PI / 4.0);
-			float r = 7.2f;
+			float r = 6.8f;
 			PartPose seg = PartPose.offsetAndRotation(Mth.cos(angle) * r, 0f, Mth.sin(angle) * r, 0f, -angle, 0f);
 			root.addOrReplaceChild("seg_" + i, CubeListBuilder.create()
-					.texOffs(U_WHITE, V_WHITE).addBox(-0.5f, -0.45f, -2.1f, 1.0f, 0.9f, 4.2f),
+					.texOffs(U_WHITE, V_WHITE).addBox(-0.45f, -0.4f, -2.3f, 0.9f, 0.8f, 4.6f),
 					seg);
 		}
 		return bake(mesh);

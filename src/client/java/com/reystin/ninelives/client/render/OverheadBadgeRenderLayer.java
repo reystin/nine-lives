@@ -25,7 +25,7 @@ import net.minecraft.util.Mth;
  */
 public final class OverheadBadgeRenderLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
 	/** Базовый масштаб модели в мире при scale = 1.00× (сбалансирован с шириной головы игрока 0.5 бл.). */
-	private static final float BASE_MODEL_SCALE = 0.72f;
+	private static final float BASE_MODEL_SCALE = 0.74f;
 
 	public OverheadBadgeRenderLayer(RenderLayerParent<AvatarRenderState, PlayerModel> parent) {
 		super(parent);
@@ -96,17 +96,17 @@ public final class OverheadBadgeRenderLayer extends RenderLayer<AvatarRenderStat
 			float t, boolean anim, float effectiveSpin, float bob) {
 		float hOff = style.heightOffset();
 		switch (style.position()) {
-			case ABOVE_HEAD -> poseStack.translate(0.0f, -(0.50f + 0.30f + hOff) + bob, 0.0f);
+			case ABOVE_HEAD -> poseStack.translate(0.0f, -(0.50f + 0.42f + hOff) + bob, 0.0f);
 			case ORBIT_HEAD -> {
 				float orbitAngle = (anim && effectiveSpin > 0f) ? (t * 0.055f * effectiveSpin) : 0.72f;
-				float radius = 0.54f + 0.08f * (style.scale() - 1.0f);
+				float radius = 0.56f + 0.08f * (style.scale() - 1.0f);
 				float ox = Mth.cos(orbitAngle) * radius;
 				float oz = Mth.sin(orbitAngle) * radius;
-				float oy = -(0.30f + hOff) + Mth.sin(orbitAngle) * 0.09f + bob;
+				float oy = -(0.38f + hOff) + Mth.sin(orbitAngle) * 0.09f + bob;
 				poseStack.translate(ox, oy, oz);
 			}
-			case SHOULDER_RIGHT -> poseStack.translate(-0.46f, -(0.14f + hOff) + bob, 0.06f);
-			case BACK_HALO -> poseStack.translate(0.0f, -(0.20f + hOff) + bob, 0.46f);
+			case SHOULDER_RIGHT -> poseStack.translate(-0.52f, -(0.28f + hOff) + bob, -0.02f);
+			case BACK_HALO -> poseStack.translate(0.0f, -(0.30f + hOff) + bob, 0.46f);
 		}
 	}
 
@@ -154,7 +154,7 @@ public final class OverheadBadgeRenderLayer extends RenderLayer<AvatarRenderStat
 	private static void submitHaloRing(PoseStack poseStack, SubmitNodeCollector collector, RenderType fxType,
 			int fxLight, int primaryArgb, float t, boolean anim, float rate) {
 		poseStack.pushPose();
-		poseStack.rotateDegrees(Axis.ZP, 14.0f);
+		poseStack.rotateDegrees(Axis.ZP, 10.0f);
 		poseStack.rotateDegrees(Axis.YP, anim ? (-t * 2.2f * Math.max(0.45f, rate)) : 18.0f);
 		collector.order(1).submitModelPart(
 				Badge3DModels.haloRing(), poseStack, fxType, fxLight, OverlayTexture.NO_OVERLAY, null, primaryArgb);
