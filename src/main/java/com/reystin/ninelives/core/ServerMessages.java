@@ -69,13 +69,13 @@ public final class ServerMessages {
 		}
 		ChatFormatting livesColor = lives <= 2 ? ChatFormatting.RED : lives >= 15 ? ChatFormatting.GOLD : ChatFormatting.WHITE;
 		ChatFormatting advColor = adv >= 30 ? ChatFormatting.GOLD : ChatFormatting.YELLOW;
-		return Component.literal("♥")
-				.withStyle(ChatFormatting.RED)
+		return Component.empty()
+				.append(Component.literal("♥").withStyle(ChatFormatting.RED))
 				.append(Component.literal(String.valueOf(lives)).withStyle(livesColor))
 				.append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY))
 				.append(Component.literal("★" + adv).withStyle(advColor))
-				.append(Component.literal(" ").withStyle(ChatFormatting.WHITE))
-				.append(player.getName());
+				.append(Component.literal(" "))
+				.append(player.getName().copy().withStyle(ChatFormatting.WHITE));
 	}
 
 	/** Звук только для ванильных клиентов: полная версия проигрывает его сама. */

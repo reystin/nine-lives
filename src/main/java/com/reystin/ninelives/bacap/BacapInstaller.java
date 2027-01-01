@@ -63,7 +63,7 @@ public final class BacapInstaller {
 
 	private static final int MAX_REDIRECTS = 5;
 	private static final long MAX_SIZE = 64L * 1024 * 1024;
-	private static final String USER_AGENT = "ninelives-mod/1.0 (Minecraft Fabric mod)";
+	private static final String USER_AGENT = "ninelives-mod/1.1 (Minecraft Fabric mod)";
 
 	private static final HttpClient HTTP = HttpClient.newBuilder()
 			.connectTimeout(Duration.ofSeconds(15))
@@ -81,32 +81,9 @@ public final class BacapInstaller {
 	// Детект
 	// =====================================================================
 
-	/** Есть ли BACAP в мире: ищем namespace датапака внутри zip'ов datapacks. */
+	/** Есть ли BACAP в мире: ищем namespace датапака внутри zip'ов или папок datapacks. */
 	public static boolean isPackPresent(MinecraftServer server) {
-		Path datapacks = server.getWorldPath(LevelResource.DATAPACK_DIR);
-		if (!Files.isDirectory(datapacks)) return false;
-		try (var files = Files.list(datapacks)) {
-			for (Path file : files.toList()) {
-				String name = file.getFileName().toString();
-				if (Files.isDirectory(file)) {
-					for (String ns : NineLives.config().bacapNamespaces) {
-						if (Files.isDirectory(file.resolve("data").resolve(ns))) {
-							return true;
-						}
-					}
-					continue;
-				}
-				if (!name.toLowerCase().endsWith(".zip")) continue;
-				try (ZipFile zip = new ZipFile(file.toFile())) {
-					if (zipHasNamespace(zip)) return true;
-				} catch (IOException ignored) {
-					// Битый zip не считается установленным паком.
-				}
-			}
-		} catch (IOException e) {
-			NineLives.LOGGER.error("[Nine Lives] failed to scan datapacks", e);
-		}
-		return false;
+		return findPackFileName(server) != null;
 	}
 
 	private static boolean zipHasNamespace(ZipFile zip) {
@@ -175,16 +152,42 @@ public final class BacapInstaller {
 		String packId = "file/" + fileName;
 		var repo = server.getPackRepository();
 		repo.reload();
-		if (!repo.getSelectedIds().contains(packId) && repo.getAvailableIds().contains(packId)) {
-			try {
-				server.getCommands().performPrefixedCommand(
-						server.createCommandSourceStack(), "datapack enable \"" + packId + "\"");
-				server.getCommands().performPrefixedCommand(
-						server.createCommandSourceStack(), "reload");
-			} catch (Exception e) {
-				NineLives.LOGGER.error("[Nine Lives] failed to enable existing BACAP {}", packId, e);
-			}
+		if (!repo.getSelectedIds().contains(packId) && repo.isAvailable(packId)) {
+			enablePack(server, fileName);
 		}
+	}
+
+	/**
+	 * Пересканировать datapacks, включить пак напрямую через {@link net.minecraft.server.packs.repository.PackRepository}
+	 * и перезагрузить ресурсы без хрупких строковых команд. Возвращает false, если пак недоступен или reload упал.
+	 */
+	public static CompletableFuture<Boolean> enablePack(MinecraftServer server, String fileName) {
+		if (fileName == null || fileName.isBlank()) {
+			return CompletableFuture.completedFuture(false);
+		}
+		String packId = "file/" + fileName;
+		var repo = server.getPackRepository();
+		repo.reload();
+		if (!repo.isAvailable(packId)) {
+			NineLives.LOGGER.error("[Nine Lives] datapack {} not found in PackRepository after reload", packId);
+			return CompletableFuture.completedFuture(false);
+		}
+		List<String> selected = new ArrayList<>(repo.getSelectedIds());
+		if (!selected.contains(packId)) {
+			selected.add(packId);
+		}
+		repo.setSelected(selected);
+		if (!repo.getSelectedIds().contains(packId)) {
+			NineLives.LOGGER.error("[Nine Lives] failed to select datapack {}", packId);
+			return CompletableFuture.completedFuture(false);
+		}
+		return server.reloadResources(repo.getSelectedIds()).handle((ignored, ex) -> {
+			if (ex != null) {
+				NineLives.LOGGER.error("[Nine Lives] failed to reload resources after enabling {}", packId, ex);
+				return false;
+			}
+			return repo.getSelectedIds().contains(packId);
+		});
 	}
 
 	/**
@@ -384,20 +387,12 @@ public final class BacapInstaller {
 
 			final String installedFile = fileName;
 			final String installedVersion = resolved.version;
-			server.execute(() -> {
-				try {
-					// Явно включаем пак: новый zip в world/datapacks сам не активируется.
-					String packId = "file/" + installedFile;
-					server.getCommands().performPrefixedCommand(
-							server.createCommandSourceStack(), "datapack enable \"" + packId + "\"");
-					server.getCommands().performPrefixedCommand(
-							server.createCommandSourceStack(), "reload");
-				} catch (Exception e) {
-					NineLives.LOGGER.error("[Nine Lives] failed to enable/reload BACAP", e);
-					fail(server, "ninelives.bacap.fail_download", "enable/reload: " + e.getClass().getSimpleName());
+			server.execute(() -> enablePack(server, installedFile).thenAccept(enabled -> server.execute(() -> {
+				if (!enabled) {
+					fail(server, "ninelives.bacap.fail_download", "enable/reload failed for " + installedFile);
 					return;
 				}
-				AdvancementCounter.recalculateAll(server); // дублирует reload-хук, но не вредит
+				AdvancementCounter.recalculateAll(server);
 				ModeManager.refreshClients(server);
 				notifyPrompters(server, player -> {
 					ServerMessages.chat(player, "ninelives.bacap.installed", installedVersion);
@@ -405,7 +400,7 @@ public final class BacapInstaller {
 							PayloadTypes.DownloadProgressPayload.STAGE_DONE, 100, "", ""));
 				});
 				NineLives.LOGGER.info("[Nine Lives] BACAP {} installed as {}", installedVersion, installedFile);
-			});
+			})));
 		} catch (Exception e) {
 			if (temp != null) {
 				try {

@@ -132,7 +132,7 @@ public final class HudElements {
 		PayloadTypes.SyncPayload sync = ClientState.sync;
 		if (sync == null || sync.eliminated() || sync.protectionSeconds() <= 0) return;
 
-		String secText = sync.protectionSeconds() + "s";
+		Component secText = Component.translatable("ninelives.hud.protection_short", sync.protectionSeconds());
 		int textW = mc.font.width(secText);
 		int pillW = Math.max(36, 6 + 9 + 4 + textW + 6);
 		int pillH = 16;
@@ -261,9 +261,19 @@ public final class HudElements {
 
 			Textures.hudPill(graphics, false, bx, by, bw, bh);
 			Textures.full(graphics, Textures.HEART_CRACKED, bx + 7, by + 5, 9, 9);
+			Component clippedBanner = clipText(mc, banner, Math.max(24, bw - 26));
 			int col = (Math.max(8, Math.round(255 * bannerFade)) << 24) | 0x00E6DADE;
-			graphics.text(mc.font, banner, bx + 20, by + 6, col, true);
+			graphics.text(mc.font, clippedBanner, bx + 20, by + 6, col, true);
 		}
+	}
+
+	private static Component clipText(Minecraft mc, Component text, int maxWidth) {
+		if (mc.font.width(text) <= maxWidth) return text;
+		String plain = text.getString();
+		while (!plain.isEmpty() && mc.font.width(plain + "…") > maxWidth) {
+			plain = plain.substring(0, plain.length() - 1);
+		}
+		return Component.literal(plain + "…");
 	}
 
 	private static void drawFlyingHearts(GuiGraphicsExtractor graphics, Minecraft mc,

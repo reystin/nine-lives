@@ -115,7 +115,7 @@ Development runs:
 ```bash
 ./gradlew runClient           # client with the mod
 ./gradlew runServer           # dedicated server
-./gradlew runGametestServer   # 34 Fabric game tests (report: run/gametest-report.xml)
+./gradlew runGametestServer   # 38 Fabric game tests (report: run/gametest-report.xml)
 ./gradlew runShowcaseClient   # auto screenshots of the UI (run/screenshots)
 ```
 
@@ -211,7 +211,7 @@ Fabric-мод для **Minecraft 26.3** (Java 25, Fabric Loader 0.20.1+, Fabric 
 ```bash
 ./gradlew build -Pvariant=full      # build/libs/ninelives-1.1.0+mc26.3.jar
 ./gradlew build -Pvariant=server    # build/libs/ninelives-server-1.1.0+mc26.3.jar
-./gradlew runGametestServer         # 34 геймтеста Fabric
+./gradlew runGametestServer         # 38 геймтестов Fabric
 ./gradlew runShowcaseClient         # автоскриншоты интерфейса
 ```
 

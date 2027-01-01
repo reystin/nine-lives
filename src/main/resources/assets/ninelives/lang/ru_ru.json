@@ -11,6 +11,7 @@
 	"ninelives.msg.protection_start": "Вы неуязвимы %s с. Защита снимется досрочно, если вы атакуете.",
 	"ninelives.msg.protection_end_attack": "Защита снята: вы атаковали.",
 	"ninelives.hud.protection": "Защита: %sс",
+	"ninelives.hud.protection_short": "%sс",
 	"ninelives.msg.give_sent": "Вы передали %s жизней игроку %s. У вас осталось: %s",
 	"ninelives.msg.give_received": "%s передал(а) вам %s жизней. Теперь у вас: %s",
 	"ninelives.msg.give_self": "Нельзя передавать жизни самому себе.",

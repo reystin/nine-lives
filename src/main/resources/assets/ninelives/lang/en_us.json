@@ -11,6 +11,7 @@
 	"ninelives.msg.protection_start": "You are invulnerable for %s seconds. Protection ends early if you attack.",
 	"ninelives.msg.protection_end_attack": "Protection removed: you attacked.",
 	"ninelives.hud.protection": "Protection: %ss",
+	"ninelives.hud.protection_short": "%ss",
 	"ninelives.msg.give_sent": "You gave %s life(s) to %s. You have %s left.",
 	"ninelives.msg.give_received": "%s gave you %s life(s). You now have %s.",
 	"ninelives.msg.give_self": "You cannot transfer lives to yourself.",

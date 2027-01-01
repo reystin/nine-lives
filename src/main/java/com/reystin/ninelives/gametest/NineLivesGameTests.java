@@ -642,4 +642,65 @@ public class NineLivesGameTests {
 		isTrue(helper, LivesManager.data(target).newLifePulse(), "newLifePulse set on receiver");
 		helper.succeed();
 	}
+
+	/** Возврат из портала Энда (alive=true) не должен выдавать защиту после смерти. */
+	@GameTest
+	public void endPortalRespawnDoesNotGrantProtection(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		LivesManager.setLives(p, 5, false);
+		ServerPlayer r = NineLives.serverOf(p).getPlayerList()
+				.respawn(p, true, Entity.RemovalReason.CHANGED_DIMENSION);
+		isFalse(helper, LivesManager.isProtected(r), "End portal return must not grant death protection");
+		eq(helper, 0L, LivesManager.data(r).protectionUntil(), "protectionUntil must stay 0");
+		helper.succeed();
+	}
+
+	/** Выбывший игрок при входе с положительным protectionUntil получает protectionUntil == 0. */
+	@GameTest
+	public void eliminatedJoinClearsProtection(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		long future = LivesManager.worldTick(helper.getLevel().getServer()) + 200L;
+		p.setAttached(Attachments.PLAYER_DATA, new PlayerData(0, Set.of(), 0, 0, true, future, false));
+		LivesManager.onJoin(p);
+		eq(helper, 0L, LivesManager.data(p).protectionUntil(), "eliminated join must zero protectionUntil");
+		isFalse(helper, LivesManager.isProtected(p), "eliminated player must not be protected");
+		helper.succeed();
+	}
+
+	/** Локализованный компонент режима не отдаёт сырой ключ ninelives.mode.*. */
+	@GameTest
+	public void modeSelectComponentIsLocalized(GameTestHelper helper) {
+		var vanilla = ServerMessages.tr(com.reystin.ninelives.core.Mode.VANILLA.translationKey());
+		var bc = ServerMessages.tr(com.reystin.ninelives.core.Mode.BACAP.translationKey());
+		isFalse(helper, com.reystin.ninelives.core.Mode.VANILLA.translationKey().equals(vanilla.getString()),
+				"vanilla mode component must not be raw key");
+		isFalse(helper, com.reystin.ninelives.core.Mode.BACAP.translationKey().equals(bc.getString()),
+				"bc mode component must not be raw key");
+		helper.succeed();
+	}
+
+	/** В Tab имя живого игрока должно быть белым, а не наследовать красный цвет от глифа ♥. */
+	@GameTest
+	public void tabNamePlayerUsernameIsWhiteNotRed(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		LivesManager.setLives(p, 9, false);
+		var tab = ServerMessages.tabName(p);
+		var siblings = tab.getSiblings();
+		isTrue(helper, !siblings.isEmpty(), "tab name has siblings");
+		var last = siblings.get(siblings.size() - 1);
+		var color = last.getStyle().getColor();
+		isTrue(helper, color != null && color.getValue() == 0xFFFFFF,
+				"player name in tab must be explicitly WHITE, got " + color);
+		helper.succeed();
+	}
+
+	/** BacapInstaller.enablePack честно возвращает false для отсутствующего пака (не рапортует ложный успех). */
+	@GameTest
+	public void bacapEnablePackRejectsMissingPack(GameTestHelper helper) {
+		boolean enabled = com.reystin.ninelives.bacap.BacapInstaller
+				.enablePack(helper.getLevel().getServer(), "nonexistent-bacap-pack.zip")
+				.join();
+		isFalse(helper, enabled, "enablePack must return false for a pack not in PackRepository");
+		helper.succeed();
+	}
 }
