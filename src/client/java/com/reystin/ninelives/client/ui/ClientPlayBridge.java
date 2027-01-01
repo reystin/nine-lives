@@ -27,8 +27,13 @@ public final class ClientPlayBridge {
 	}
 
 	/** Отправить выбор при 100%: 0 = простой режим (отключить мод), 1 = Мастер пол-сердца. */
-	public static void chooseCompletion(int choice) {
-		if (!ClientPlayNetworking.canSend(PayloadTypes.CompletionChoicePayload.TYPE)) return;
+	public static boolean chooseCompletion(int choice) {
+		if (!ClientPlayNetworking.canSend(PayloadTypes.CompletionChoicePayload.TYPE)) {
+			com.reystin.ninelives.NineLives.LOGGER.warn(
+					"[Nine Lives] cannot send CompletionChoicePayload (choice={}): channel unavailable", choice);
+			return false;
+		}
 		ClientPlayNetworking.send(new PayloadTypes.CompletionChoicePayload(choice));
+		return true;
 	}
 }

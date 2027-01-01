@@ -324,8 +324,7 @@ public final class HudElements {
 
 		if (elapsed >= 2.4f) {
 			float bannerFade = Math.min(1f, (elapsed - 2.4f) / 0.6f);
-			String playerName = mc.player != null ? mc.player.getGameProfile().name() : "<player>";
-			Component banner = Component.translatable("ninelives.observer.banner", playerName);
+			Component banner = Component.translatable("ninelives.observer.banner");
 			int textW = mc.font.width(banner);
 			int bw = Math.min(w - 20, textW + 30);
 			int bh = 20;

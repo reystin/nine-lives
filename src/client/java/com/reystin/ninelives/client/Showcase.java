@@ -232,7 +232,7 @@ public final class Showcase {
 				}
 				if (tick >= 25) {
 					snap(mc, "ninelives_config");
-					mc.gui.setScreen(new CompletionChoiceScreen(112, 112));
+					mc.gui.setScreen(new CompletionChoiceScreen(121, 121, null, 1));
 					log("completion choice screen");
 					next();
 				}
@@ -244,12 +244,27 @@ public final class Showcase {
 				}
 				if (tick >= 25) {
 					snap(mc, "ninelives_completion_choice");
+					// Живая проверка реального клика по карточкам и кнопке «Применить» через MouseHandler.
+					verifyCompletionClicks(mc);
+					log("completion clicks dispatched, waiting for server sync");
+					next();
+				}
+			}
+			case 12 -> {
+				if (tick == 12) {
+					boolean isMaster = ClientState.isMasterMode();
+					log("completion roundtrip check: clientIsMaster=" + isMaster);
+					if (!isMaster) {
+						throw new IllegalStateException("CompletionChoiceScreen Apply did not switch player to Master mode!");
+					}
+					// Возвращаем игрока в активное состояние перед скриншотом древа.
+					cmd(server, "ninelives mastery " + mc.player.getGameProfile().name() + " active");
 					AdvancementJump.jumpTo("minecraft:end/kill_dragon", null);
 					log("tree jump");
 					next();
 				}
 			}
-			case 12 -> {
+			case 13 -> {
 				if (tick >= 8) {
 					cleanOverlays(mc);
 					parkCursor(mc);
@@ -334,6 +349,45 @@ public final class Showcase {
 				}
 			}
 			default -> mc.stop();
+		}
+	}
+
+	/** Проверка реальных кликов по CompletionChoiceScreen через MouseHandler (карточки + Применить). */
+	private static void verifyCompletionClicks(Minecraft mc) {
+		var s = new CompletionChoiceScreen(121, 121);
+		mc.gui.setScreen(s);
+		var win = mc.getWindow();
+		double guiScale = win.getGuiScale();
+		double gw = win.getGuiScaledWidth();
+		double gh = win.getGuiScaledHeight();
+		double effScale = Math.min(1.0, Math.min((gw - 12.0) / 396.0, (gh - 12.0) / 236.0));
+		double leftX = (gw / 2.0 - 95.0 * effScale) * guiScale;
+		double rightX = (gw / 2.0 + 95.0 * effScale) * guiScale;
+		double cardY = (gh / 2.0 + 8.0 * effScale) * guiScale;
+		double applyX = (gw / 2.0) * guiScale;
+		double applyY = (gh / 2.0 + 97.0 * effScale) * guiScale;
+		var lmb = new net.minecraft.client.input.MouseButtonInfo(0, 0);
+
+		mc.mouseHandler.onMove(win.handle(), leftX, cardY, 0, 0);
+		mc.mouseHandler.onButton(win.handle(), lmb, 1);
+		mc.mouseHandler.onButton(win.handle(), lmb, 0);
+		int afterLeft = s.selectedChoice();
+
+		mc.mouseHandler.onMove(win.handle(), rightX, cardY, 0, 0);
+		mc.mouseHandler.onButton(win.handle(), lmb, 1);
+		mc.mouseHandler.onButton(win.handle(), lmb, 0);
+		int afterRight = s.selectedChoice();
+
+		mc.mouseHandler.onMove(win.handle(), applyX, applyY, 0, 0);
+		mc.mouseHandler.onButton(win.handle(), lmb, 1);
+		mc.mouseHandler.onButton(win.handle(), lmb, 0);
+		boolean closed = mc.gui.screen() == null;
+
+		log("completion click check: afterLeft=" + afterLeft
+				+ " afterRight=" + afterRight + " closedAfterApply=" + closed);
+		if (afterLeft != 0 || afterRight != 1 || !closed) {
+			throw new IllegalStateException("CompletionChoiceScreen click check failed: afterLeft="
+					+ afterLeft + ", afterRight=" + afterRight + ", closed=" + closed);
 		}
 	}
 

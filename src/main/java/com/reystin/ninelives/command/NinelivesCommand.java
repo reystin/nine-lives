@@ -179,7 +179,7 @@ public final class NinelivesCommand {
 	private static int openMasteryMenu(CommandSourceStack source, ServerPlayer target) {
 		ServerPlayer caller = source.getPlayer();
 		boolean isSelf = caller != null && caller.getUUID().equals(target.getUUID());
-		if (isSelf && !LivesManager.canSwitchMastery(target) && !ServerMessages.isOperator(target)) {
+		if (isSelf && !LivesManager.canSwitchMastery(target) && !ServerMessages.isPrompter(target)) {
 			source.sendFailure(ServerMessages.tr("ninelives.cmd.mastery_locked"));
 			return 0;
 		}
@@ -285,7 +285,7 @@ public final class NinelivesCommand {
 			source.sendFailure(ServerMessages.tr("ninelives.cmd.players_only"));
 			return 0;
 		}
-		if (!LivesManager.canSwitchMastery(player) && !ServerMessages.isOperator(player)) {
+		if (!LivesManager.canSwitchMastery(player) && !ServerMessages.isPrompter(player)) {
 			source.sendFailure(ServerMessages.tr("ninelives.cmd.mastery_locked"));
 			return 0;
 		}

@@ -371,8 +371,8 @@ public class LivesScreen extends Screen {
 		} else if (sync.eliminated()) {
 			graphics.centeredText(mc.font, Component.translatable("ninelives.screen.eliminated_note"),
 					cx, statusY, 0xFFFF6068);
-		} else if (!master && sync.modeTotal() > 0 && sync.modeDone() >= sync.modeTotal()) {
-			// 100% достижений выполнено — даём кнопку быстрого открытия экрана финального выбора.
+		} else if (master || (sync.modeTotal() > 0 && sync.modeDone() >= sync.modeTotal())) {
+			// 100% достижений выполнено (или активен режим Мастера) — кнопка открытия финального выбора.
 			Component btnLabel = Component.translatable("ninelives.screen.open_completion_choice");
 			this.completionBtnW = Math.min(PANEL_W - 44, Math.max(118, mc.font.width(btnLabel) + 20));
 			this.completionBtnH = 15;
@@ -1259,7 +1259,7 @@ public class LivesScreen extends Screen {
 			if (completionBtnW > 0 && inside(mx, my, completionBtnX, completionBtnY, completionBtnW, completionBtnH)) {
 				PayloadTypes.SyncPayload sync = ClientState.sync;
 				if (sync != null) {
-					this.minecraft.gui.setScreen(new CompletionChoiceScreen(sync.modeDone(), sync.modeTotal()));
+					this.minecraft.gui.setScreen(new CompletionChoiceScreen(sync.modeDone(), sync.modeTotal(), this));
 				}
 				return true;
 			}

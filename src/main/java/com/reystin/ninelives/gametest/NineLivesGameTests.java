@@ -1081,4 +1081,30 @@ public class NineLivesGameTests {
 				"re-granted final advancement must still trigger 100% completion choice");
 		helper.succeed();
 	}
+
+	/** Ни одна пользовательская подсказка в EN/RU lang-файлах не должна содержать команду /ninelives. */
+	@GameTest
+	public void userFacingHintsContainNoSlashCommandText(GameTestHelper helper) {
+		String[] keys = {
+				"ninelives.msg.eliminated",
+				"ninelives.msg.completion_opted_out",
+				"ninelives.observer.subtitle",
+				"ninelives.observer.banner",
+				"ninelives.cmd.datapack_missing"
+		};
+		String prevLang = NineLives.config().chatLanguage;
+		try {
+			for (String lang : new String[]{"en", "ru"}) {
+				NineLives.config().chatLanguage = lang;
+				for (String key : keys) {
+					String text = com.reystin.ninelives.config.L10n.fallback(key);
+					isFalse(helper, text.contains("/ninelives"),
+							lang + " hint '" + key + "' must not contain /ninelives, got: " + text);
+				}
+			}
+		} finally {
+			NineLives.config().chatLanguage = prevLang;
+		}
+		helper.succeed();
+	}
 }
