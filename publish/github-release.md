@@ -6,8 +6,8 @@ are earned with advancements, spent on death, and can be given to friends.
 
 | File | Where to install |
 |---|---|
-| `ninelives-1.0.0+mc26.3.jar` | Server **and every player**, or just `mods/` in singleplayer. Full interface included. |
-| `ninelives-server-1.0.0+mc26.3.jar` | **Server only.** Vanilla clients can join: Tab, chat, action bar and title feedback. |
+| `ninelives-1.1.0+mc26.3.jar` | Server **and every player**, or just `mods/` in singleplayer. Full interface included. |
+| `ninelives-server-1.1.0+mc26.3.jar` | **Server only.** Vanilla clients can join: Tab, 3D particles, chat, action bar and title feedback. |
 
 Requirements: Minecraft **26.3**, Fabric Loader **0.20.1+**, Fabric API, Java **25**.
 Mod Menu is optional for the client settings screen.
@@ -30,6 +30,12 @@ reviews every change, runs the game tests and verifies in-game behavior. See the
 README for details.
 
 ## Changelog
+
+### 1.1.0 — polish, bugfixes & visual effects
+
+- **Critical fixes:** deterministic `AFTER_RESPAWN` phase ordering after Fabric data attachment copy; world-time (`LevelData#getGameTime()`) respawn protection with overflow clamp on join; fixed `NineLivesToast` vanishing immediately; fixed raw mode key in chat and pre-handshake prompt duplication; fixed self-damage stripping protection, BACAP super-challenge progress `%`, config sanitization, and left-handed HUD overlap.
+- **3D world effects:** server-side particle effects (visible to modded and vanilla clients) for life gain, life loss, elimination, revival helix, 3D parabolic life-transfer arc, and respawn protection aura.
+- **Visual overhaul:** upgraded textures (rounded progress fill with shimmer, radial vignette & halo, 4-corner panel filigree, HUD pill, gear/shield icons); styled HUD pill & shield bar; Last Life heartbeat vignette; 3s cinematic spectator intro collapsing to a sleek top banner; docked inventory pill tracking the recipe book; `LivesScreen` embers, counters, scroll fades, inline progress bars & Revive highlight; burgundy-gold `ConfigScreen` accessible via `⚙` in `LivesScreen` even without Mod Menu.
 
 ### 1.0.0 — first release
 

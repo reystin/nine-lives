@@ -33,8 +33,9 @@ A Fabric mod for **Minecraft 26.3** (Java 25, Fabric Loader 0.20.1+, Fabric API)
 
 ## Features
 
-- **1 HP cap.** Absorption hearts, golden apples, totems and the Health Boost effect
-  keep working; everything else cannot exceed half a heart.
+- **1 HP cap.** Absorption hearts, golden apples and totems keep working like
+  vanilla; Health Boost and all other `MAX_HEALTH` modifiers are stripped so max
+  health never exceeds half a heart.
 - **9 starting lives.** Death spends one life (a totem save does not). Lives never
   have an upper bound.
 - **15 seconds of respawn protection**, cancelled early if you attack.
@@ -50,8 +51,9 @@ A Fabric mod for **Minecraft 26.3** (Java 25, Fabric Loader 0.20.1+, Fabric API)
   contacted and the datapack is never bundled in the jar.
 - **Vanilla clients can join.** The server-only jar keeps every custom packet behind
   a handshake; players without the mod get Tab/chat/action bar feedback.
-- **Dark glass burgundy-and-gold UI** with RU/EN localization, animated HUD, toasts,
-  particles and sounds (full jar only).
+- **Dark glass burgundy-and-gold UI** with RU/EN localization, styled HUD pill
+  (left-hand safe), radial vignettes, animated toasts, in-game settings (`⚙` button
+  or Mod Menu), 3D world particles and sounds.
 
 ## Installation
 
@@ -62,8 +64,8 @@ Mod Menu is optional (client settings screen).
 
 | Build | File | Where to install |
 |---|---|---|
-| Full (client + server) | `ninelives-1.0.0+mc26.3.jar` | Server **and every player**, or just `mods/` in singleplayer. Includes the whole interface. |
-| Server-only | `ninelives-server-1.0.0+mc26.3.jar` | **Server only.** Vanilla clients join: Tab shows `♥12 · ★45 Name`, plus chat, action bar and titles. |
+| Full (client + server) | `ninelives-1.1.0+mc26.3.jar` | Server **and every player**, or just `mods/` in singleplayer. Includes the whole interface. |
+| Server-only | `ninelives-server-1.1.0+mc26.3.jar` | **Server only.** Vanilla clients join: Tab shows `♥12 · ★45 Name`, 3D world particles, chat, action bar and titles. |
 
 Both builds come from the same source. The server jar physically excludes client
 classes, client textures and the client mixin config.
@@ -104,8 +106,8 @@ sounds, UI scale. Settings screen via Mod Menu.
 ## Building
 
 ```bash
-./gradlew build -Pvariant=full    # build/libs/ninelives-1.0.0+mc26.3.jar
-./gradlew build -Pvariant=server  # build/libs/ninelives-server-1.0.0+mc26.3.jar
+./gradlew build -Pvariant=full    # build/libs/ninelives-1.1.0+mc26.3.jar
+./gradlew build -Pvariant=server  # build/libs/ninelives-server-1.1.0+mc26.3.jar
 ```
 
 Development runs:
@@ -113,7 +115,7 @@ Development runs:
 ```bash
 ./gradlew runClient           # client with the mod
 ./gradlew runServer           # dedicated server
-./gradlew runGametestServer   # 26 Fabric game tests (report: run/gametest-report.xml)
+./gradlew runGametestServer   # 34 Fabric game tests (report: run/gametest-report.xml)
 ./gradlew runShowcaseClient   # auto screenshots of the UI (run/screenshots)
 ```
 
@@ -153,8 +155,8 @@ Fabric-мод для **Minecraft 26.3** (Java 25, Fabric Loader 0.20.1+, Fabric 
 
 | Сборка | Файл | Куда ставить |
 |---|---|---|
-| Полная (клиент + сервер) | `ninelives-1.0.0+mc26.3.jar` | На сервер **и каждому игроку**. Включает весь интерфейс: экран жизней, HUD, тосты, анимации. В одиночной игре — просто в `mods` |
-| Серверная | `ninelives-server-1.0.0+mc26.3.jar` | **Только на сервер.** У игроков ванильный клиент: Tab с жизнями (`♥12 · ★45 Ник`), чат, action bar, title |
+| Полная (клиент + сервер) | `ninelives-1.1.0+mc26.3.jar` | На сервер **и каждому игроку**. Включает весь интерфейс: экран жизней, HUD-плашку, радиальные виньетки, тосты, 3D-частицы и настройки. В одиночной игре — просто в `mods` |
+| Серверная | `ninelives-server-1.1.0+mc26.3.jar` | **Только на сервер.** У игроков ванильный клиент: Tab с жизнями (`♥12 · ★45 Ник`), 3D-частицы в мире, чат, action bar, title |
 
 Клиент без мода подключается к серверу с любой сборкой без ошибок и кика: все
 кастомные пакеты шлются только клиентам с модом (handshake при входе).
@@ -207,9 +209,9 @@ Fabric-мод для **Minecraft 26.3** (Java 25, Fabric Loader 0.20.1+, Fabric 
 ### Сборка и тесты
 
 ```bash
-./gradlew build -Pvariant=full      # build/libs/ninelives-1.0.0+mc26.3.jar
-./gradlew build -Pvariant=server    # build/libs/ninelives-server-1.0.0+mc26.3.jar
-./gradlew runGametestServer         # 26 геймтестов Fabric
+./gradlew build -Pvariant=full      # build/libs/ninelives-1.1.0+mc26.3.jar
+./gradlew build -Pvariant=server    # build/libs/ninelives-server-1.1.0+mc26.3.jar
+./gradlew runGametestServer         # 34 геймтеста Fabric
 ./gradlew runShowcaseClient         # автоскриншоты интерфейса
 ```
 

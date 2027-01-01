@@ -11,8 +11,9 @@ spends one; at zero lives you become a spectator until someone transfers a life 
 
 ## Features
 
-- **1 HP cap** — food, enchants, effects, attribute modifiers and commands cannot raise
-  max health. Absorption, golden apples, totems and Health Boost keep working.
+- **1 HP cap** — food, enchants, effects (including Health Boost), attribute
+  modifiers and commands cannot raise max health. Absorption, golden apples and
+  totems keep working like vanilla.
 - **9 starting lives**, no upper limit. A death spends one life; a totem save does not.
 - **15 seconds of respawn protection**, cancelled early if you attack.
 - **0 lives → spectator**, revived only by a life transfer from another player.
@@ -27,16 +28,17 @@ spends one; at zero lives you become a spectator until someone transfers a life 
   reloads without leaving the world. Only allow-listed official domains are used and
   the datapack is never bundled in the jar.
 - **Vanilla clients can join** with the server-only jar: Tab shows `♥12 · ★45 Name`,
-  plus chat, action bar and title feedback.
-- **RU/EN localization**, dark glass burgundy-and-gold interface, animated HUD, toasts,
-  particles and sounds (full build).
+  3D world particle effects, plus chat, action bar and title feedback.
+- **RU/EN localization**, dark glass burgundy-and-gold interface, styled HUD pill,
+  radial vignettes, animated toasts, in-game settings (`⚙` or Mod Menu), 3D world
+  particles and sounds.
 
 ## Which file to download?
 
 | Build | File | Where to install |
 |---|---|---|
-| Full (client + server) | `ninelives-1.0.0+mc26.3.jar` | Server **and every player**, or just `mods/` in singleplayer. Includes the full interface. |
-| Server-only | `ninelives-server-1.0.0+mc26.3.jar` | **Server only.** Players can use vanilla clients. |
+| Full (client + server) | `ninelives-1.1.0+mc26.3.jar` | Server **and every player**, or just `mods/` in singleplayer. Includes the full interface. |
+| Server-only | `ninelives-server-1.1.0+mc26.3.jar` | **Server only.** Players can use vanilla clients. |
 
 Requirements: Minecraft **26.3**, Fabric Loader **0.20.1+**, Fabric API, Java **25**.
 Mod Menu is optional for the client settings screen.
