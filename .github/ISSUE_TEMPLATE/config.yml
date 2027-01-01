@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Download on Modrinth
+    url: https://modrinth.com/mod/ninelives
+    about: Official Modrinth listing with builds, gallery, and changelog.
+  - name: GitHub Releases
+    url: https://github.com/reystin/nine-lives/releases
+    about: Full (client + server) and Server-only JAR downloads.
