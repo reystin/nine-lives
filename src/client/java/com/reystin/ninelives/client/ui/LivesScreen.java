@@ -97,6 +97,7 @@ public class LivesScreen extends Screen {
 	private int detailTreeBtnX, detailTreeBtnY, detailTreeBtnW;
 	private int detailCloseBtnX, detailCloseBtnY, detailCloseBtnW;
 	private int completionBtnX, completionBtnY, completionBtnW, completionBtnH;
+	private int badge3dBtnX, badge3dBtnY, badge3dBtnW, badge3dBtnH;
 	private int viewportTop;
 	private int viewportBottom;
 
@@ -416,16 +417,41 @@ public class LivesScreen extends Screen {
 		graphics.fill(trayX, topY, trayX + trayW, topY + 1, 0x44D9A441);
 		graphics.fill(trayX, topY + trayH - 1, trayX + trayW, topY + trayH, 0x33D9A441);
 
-		graphics.text(this.font, Component.translatable("ninelives.screen.badge_section"),
-				trayX + 8, topY + 4, 0xFFB89E78, false);
+		Component sectionLabel = Component.translatable("ninelives.screen.badge_section");
+		graphics.text(this.font, sectionLabel, trayX + 8, topY + 4, 0xFFB89E78, false);
+
+		// Компактная кнопка «3D» справа в заголовке панели бейджей -> открывает вкладку «3D-бейдж».
+		boolean interactive = selectedAdv == null && transferDialog == null;
+		Component btn3dLabel = Component.translatable("ninelives.screen.badge_3d_btn");
+		this.badge3dBtnW = Math.max(22, this.font.width(btn3dLabel) + 8);
+		this.badge3dBtnH = 11;
+		this.badge3dBtnX = trayX + trayW - badge3dBtnW - 6;
+		this.badge3dBtnY = topY + 2;
+		boolean btn3dHover = interactive && inside(mouseX, mouseY, badge3dBtnX, badge3dBtnY, badge3dBtnW, badge3dBtnH);
+		int bBg = btn3dHover ? 0x66782B3E : 0x443B1622;
+		int bBorder = btn3dHover ? 0xFFFFE39A : 0xAAAD8138;
+		graphics.fill(badge3dBtnX, badge3dBtnY, badge3dBtnX + badge3dBtnW, badge3dBtnY + badge3dBtnH, bBg);
+		graphics.fill(badge3dBtnX, badge3dBtnY, badge3dBtnX + badge3dBtnW, badge3dBtnY + 1, bBorder);
+		graphics.fill(badge3dBtnX, badge3dBtnY + badge3dBtnH - 1, badge3dBtnX + badge3dBtnW, badge3dBtnY + badge3dBtnH, bBorder);
+		graphics.fill(badge3dBtnX, badge3dBtnY, badge3dBtnX + 1, badge3dBtnY + badge3dBtnH, bBorder);
+		graphics.fill(badge3dBtnX + badge3dBtnW - 1, badge3dBtnY, badge3dBtnX + badge3dBtnW, badge3dBtnY + badge3dBtnH, bBorder);
+		graphics.centeredText(this.font, btn3dLabel, badge3dBtnX + badge3dBtnW / 2, badge3dBtnY + 2,
+				btn3dHover ? 0xFFFFFFFF : 0xFFFFD980);
+		if (btn3dHover) {
+			graphics.setTooltipForNextFrame(
+					Component.translatable("ninelives.screen.badge_3d_tooltip"), rawMouseX, rawMouseY);
+		}
 
 		String activeId = sync.activeBadge() == null ? "" : sync.activeBadge();
 		Badge activeBadge = Badge.byId(activeId);
 		Component activeLabel = activeBadge != null
 				? Component.translatable(activeBadge.titleKey())
 				: Component.translatable("ninelives.badge.none");
-		int activeW = this.font.width(activeLabel);
-		graphics.text(this.font, activeLabel, trayX + trayW - activeW - 8, topY + 4,
+		int leftUsed = 8 + this.font.width(sectionLabel) + 8;
+		int maxLabelW = Math.max(24, (badge3dBtnX - 6) - (trayX + leftUsed));
+		Component clippedActive = clipText(activeLabel, maxLabelW);
+		int activeW = this.font.width(clippedActive);
+		graphics.text(this.font, clippedActive, badge3dBtnX - 6 - activeW, topY + 4,
 				activeBadge != null ? 0xFFFFD980 : 0xFF8C7E84, false);
 
 		Set<String> unlocked = new HashSet<>(sync.unlockedBadges());
@@ -435,7 +461,6 @@ public class LivesScreen extends Screen {
 		int rowW = slots * slotSize + (slots - 1) * gap;
 		int startX = trayX + (trayW - rowW) / 2;
 		int slotY = topY + 16;
-		boolean interactive = selectedAdv == null && transferDialog == null;
 
 		// Слот 0: снять бейдж («—»).
 		boolean noneSelected = activeId.isEmpty();
@@ -1254,13 +1279,17 @@ public class LivesScreen extends Screen {
 			tabX += Textures.TAB_W + 4;
 		}
 
-		// Клики по кнопке выбора на 100% и слотам выбора бейджа на вкладке «Обзор».
+		// Клики по кнопке выбора на 100%, кнопке «3D» и слотам выбора бейджа на вкладке «Обзор».
 		if (tab == Tab.OVERVIEW) {
 			if (completionBtnW > 0 && inside(mx, my, completionBtnX, completionBtnY, completionBtnW, completionBtnH)) {
 				PayloadTypes.SyncPayload sync = ClientState.sync;
 				if (sync != null) {
 					this.minecraft.gui.setScreen(new CompletionChoiceScreen(sync.modeDone(), sync.modeTotal(), this));
 				}
+				return true;
+			}
+			if (badge3dBtnW > 0 && inside(mx, my, badge3dBtnX, badge3dBtnY, badge3dBtnW, badge3dBtnH)) {
+				this.minecraft.gui.setScreen(new ConfigScreen(this, ConfigScreen.Tab.BADGE_3D));
 				return true;
 			}
 			for (BadgeHit hit : badgeHits) {
@@ -1293,10 +1322,10 @@ public class LivesScreen extends Screen {
 			if (my >= viewportTop && my < viewportBottom) {
 				for (AdvRowHit hit : advHits) {
 					if (inside(mx, my, hit.x(), hit.y(), hit.width(), hit.height())) {
-						if (event.button() == 1) {
+						if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
 							// ПКМ — карточка с описанием и прогрессом.
 							selectedAdv = hit.entry();
-						} else {
+						} else if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
 							// ЛКМ — плавный переход в древо достижений (ванильное / Better Advancements).
 							AdvancementJump.jumpTo(hit.entry().id(), this);
 						}
