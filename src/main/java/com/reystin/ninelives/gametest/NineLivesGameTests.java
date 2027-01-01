@@ -1249,6 +1249,38 @@ public class NineLivesGameTests {
 				com.reystin.ninelives.core.BadgeStyle.Position.ORBIT_HEAD,
 				com.reystin.ninelives.core.BadgeStyle.Effect.SPARKLES, 0.60f, 1.0f, 1.0f, true).nametagLift();
 		isTrue(helper, orbitHigh > 0.35, "raised ORBIT_HEAD lifts nametag, got " + orbitHigh);
+
+		double orbitScaledMid = new com.reystin.ninelives.core.BadgeStyle(
+				com.reystin.ninelives.core.BadgeStyle.Position.ORBIT_HEAD,
+				com.reystin.ninelives.core.BadgeStyle.Effect.SPARKLES, 0.15f, 1.50f, 1.0f, true).nametagLift();
+		isTrue(helper, orbitScaledMid >= 0.18, "large ORBIT_HEAD at height 0.15 must lift nametag, got " + orbitScaledMid);
+
+		double orbitScaledMax = new com.reystin.ninelives.core.BadgeStyle(
+				com.reystin.ninelives.core.BadgeStyle.Position.ORBIT_HEAD,
+				com.reystin.ninelives.core.BadgeStyle.Effect.SPARKLES, 0.60f, 1.50f, 1.0f, true).nametagLift();
+		isTrue(helper, orbitScaledMax >= 0.60, "large ORBIT_HEAD at max height must clear badge top, got " + orbitScaledMax);
+		helper.succeed();
+	}
+
+	/** Повторная установка того же BadgeStyle пропускает рассылку, а частые C2S-пакеты ограничиваются rate-limit. */
+	@GameTest
+	public void badgeStyleNoOpDedupAndC2sRateLimit(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		LivesManager.setLives(p, 9, false);
+		var custom = new com.reystin.ninelives.core.BadgeStyle(
+				com.reystin.ninelives.core.BadgeStyle.Position.BACK_HALO,
+				com.reystin.ninelives.core.BadgeStyle.Effect.HALO_RING, 0.10f, 1.20f, 1.50f, true);
+
+		isTrue(helper, LivesManager.applyBadgeStyleChanged(p, custom), "first mutation reports changed=true");
+		isFalse(helper, LivesManager.applyBadgeStyleChanged(p, custom), "identical style short-circuits as changed=false");
+
+		java.util.UUID id = p.getUUID();
+		isTrue(helper, com.reystin.ninelives.core.CommonEvents.tryConsumeBadgeStyleCooldown(id, 100L),
+				"first packet accepted");
+		isFalse(helper, com.reystin.ninelives.core.CommonEvents.tryConsumeBadgeStyleCooldown(id, 101L),
+				"immediate burst packet rejected within cooldown");
+		isTrue(helper, com.reystin.ninelives.core.CommonEvents.tryConsumeBadgeStyleCooldown(id, 104L),
+				"packet accepted once cooldown expires");
 		helper.succeed();
 	}
 }

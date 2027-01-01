@@ -116,34 +116,34 @@ public final class OverheadBadgeRenderLayer extends RenderLayer<AvatarRenderStat
 				? RenderTypes.entityTranslucentEmissive(Badge3DModels.EMISSIVE_TEXTURE)
 				: RenderTypes.entityCutout(Badge3DModels.TEXTURE);
 		int fxLight = style.glow() ? LightCoordsUtil.FULL_BRIGHT : packedLight;
-		float rate = effectiveSpin > 0f ? effectiveSpin : (anim ? 0.6f : 0f);
+		boolean spin = anim && effectiveSpin > 0f;
 
 		switch (style.effect()) {
-			case SPARKLES -> submitSparkles(poseStack, collector, fxType, fxLight, palette, t, anim, rate, 5);
+			case SPARKLES -> submitSparkles(poseStack, collector, fxType, fxLight, palette, t, anim, spin, effectiveSpin, 5);
 			case HALO_RING -> {
-				submitHaloRing(poseStack, collector, fxType, fxLight, palette.primaryArgb(), t, anim, rate);
-				submitSparkles(poseStack, collector, fxType, fxLight, palette, t, anim, rate, 3);
+				submitHaloRing(poseStack, collector, fxType, fxLight, palette.primaryArgb(), t, spin, effectiveSpin);
+				submitSparkles(poseStack, collector, fxType, fxLight, palette, t, anim, spin, effectiveSpin, 3);
 			}
-			case ORBIT_RUNES -> submitOrbitRunes(poseStack, collector, fxType, fxLight, palette, t, anim, rate);
+			case ORBIT_RUNES -> submitOrbitRunes(poseStack, collector, fxType, fxLight, palette, t, anim, spin, effectiveSpin);
 			case NONE -> {
 			}
 		}
 	}
 
 	private static void submitSparkles(PoseStack poseStack, SubmitNodeCollector collector, RenderType fxType,
-			int fxLight, Badge3DModels.Palette palette, float t, boolean anim, float rate, int count) {
+			int fxLight, Badge3DModels.Palette palette, float t, boolean anim, boolean spin, float rate, int count) {
 		ModelPart cube = Badge3DModels.sparkleCube();
 		for (int i = 0; i < count; i++) {
 			float phase = (float) (i * Math.PI * 2.0 / count);
-			float angle = phase + (anim ? t * (0.048f + (i % 2) * 0.014f) * Math.max(0.45f, rate) : 0.4f);
-			float radius = 0.34f + (i % 3) * 0.055f;
-			float yOff = ((i % 2 == 0) ? -0.14f : 0.12f) + (anim ? Mth.sin(t * 0.13f + phase) * 0.055f : 0f);
+			float angle = phase + (spin ? t * (0.048f + (i % 2) * 0.014f) * rate : 0.4f);
+			float radius = 0.44f + (i % 3) * 0.055f;
+			float yOff = ((i % 2 == 0) ? -0.15f : 0.13f) + (spin ? Mth.sin(t * 0.13f + phase) * 0.055f : 0f);
 			float pulse = anim ? (0.58f + 0.42f * (0.5f + 0.5f * Mth.sin(t * 0.21f + phase * 1.7f))) : 0.85f;
 			int tint = (i % 2 == 0) ? palette.primaryArgb() : palette.secondaryArgb();
 
 			poseStack.pushPose();
 			poseStack.translate(Mth.cos(angle) * radius, yOff, Mth.sin(angle) * radius);
-			poseStack.rotateDegrees(Axis.YP, anim ? (t * 4.5f + i * 47f) : (i * 35f));
+			poseStack.rotateDegrees(Axis.YP, spin ? (t * 4.5f * rate + i * 47f) : (i * 35f));
 			poseStack.rotateDegrees(Axis.XP, 45.0f);
 			poseStack.scale(pulse, pulse, pulse);
 			collector.order(1).submitModelPart(cube, poseStack, fxType, fxLight, OverlayTexture.NO_OVERLAY, null, tint);
@@ -152,30 +152,30 @@ public final class OverheadBadgeRenderLayer extends RenderLayer<AvatarRenderStat
 	}
 
 	private static void submitHaloRing(PoseStack poseStack, SubmitNodeCollector collector, RenderType fxType,
-			int fxLight, int primaryArgb, float t, boolean anim, float rate) {
+			int fxLight, int primaryArgb, float t, boolean spin, float rate) {
 		poseStack.pushPose();
 		poseStack.rotateDegrees(Axis.ZP, 10.0f);
-		poseStack.rotateDegrees(Axis.YP, anim ? (-t * 2.2f * Math.max(0.45f, rate)) : 18.0f);
+		poseStack.rotateDegrees(Axis.YP, spin ? (-t * 2.2f * rate) : 18.0f);
 		collector.order(1).submitModelPart(
 				Badge3DModels.haloRing(), poseStack, fxType, fxLight, OverlayTexture.NO_OVERLAY, null, primaryArgb);
 		poseStack.popPose();
 	}
 
 	private static void submitOrbitRunes(PoseStack poseStack, SubmitNodeCollector collector, RenderType fxType,
-			int fxLight, Badge3DModels.Palette palette, float t, boolean anim, float rate) {
+			int fxLight, Badge3DModels.Palette palette, float t, boolean anim, boolean spin, float rate) {
 		ModelPart rune = Badge3DModels.orbitRune();
 		poseStack.pushPose();
 		poseStack.rotateDegrees(Axis.ZP, -12.0f);
 		for (int i = 0; i < 3; i++) {
 			float phase = (float) (i * Math.PI * 2.0 / 3.0);
-			float angle = phase + (anim ? -t * 0.055f * Math.max(0.45f, rate) : 0.3f);
-			float radius = 0.44f;
+			float angle = phase + (spin ? -t * 0.055f * rate : 0.3f);
+			float radius = 0.50f;
 			int tint = (i == 0) ? palette.primaryArgb() : palette.secondaryArgb();
 
 			poseStack.pushPose();
-			poseStack.translate(Mth.cos(angle) * radius, anim ? Mth.sin(t * 0.14f + phase) * 0.045f : 0f,
+			poseStack.translate(Mth.cos(angle) * radius, spin ? Mth.sin(t * 0.14f + phase) * 0.045f : 0f,
 					Mth.sin(angle) * radius);
-			poseStack.rotateDegrees(Axis.YP, anim ? (t * 5.0f + i * 60f) : (25f + i * 40f));
+			poseStack.rotateDegrees(Axis.YP, spin ? (t * 5.0f * rate + i * 60f) : (25f + i * 40f));
 			collector.order(1).submitModelPart(rune, poseStack, fxType, fxLight, OverlayTexture.NO_OVERLAY, null, tint);
 			poseStack.popPose();
 		}

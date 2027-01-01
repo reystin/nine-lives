@@ -42,6 +42,20 @@ public final class CommonEvents {
 	private static final Map<UUID, Integer> PENDING_VANILLA_PROMPTS = new HashMap<>();
 	/** Отложенный промпт выбора на 100% (пока не пришёл HelloPayload или не истекли 20 тиков). */
 	private static final Map<UUID, int[]> PENDING_COMPLETION_PROMPTS = new HashMap<>();
+	/** Антиспам-лимит на смену стиля 3D-бейджа (UUID -> тик последнего принятого пакета). */
+	private static final Map<UUID, Long> LAST_BADGE_STYLE_TICK = new HashMap<>();
+	private static final long BADGE_STYLE_COOLDOWN_TICKS = 3L;
+
+	/** Возвращает true и фиксирует тик, если антиспам-кулдаун на SetBadgeStylePayload прошёл. */
+	public static boolean tryConsumeBadgeStyleCooldown(UUID playerId, long serverTick) {
+		if (playerId == null) return false;
+		Long prev = LAST_BADGE_STYLE_TICK.get(playerId);
+		if (prev != null && serverTick - prev < BADGE_STYLE_COOLDOWN_TICKS && serverTick >= prev) {
+			return false;
+		}
+		LAST_BADGE_STYLE_TICK.put(playerId, serverTick);
+		return true;
+	}
 
 	private CommonEvents() {
 	}
@@ -70,6 +84,7 @@ public final class CommonEvents {
 			BACAP_NOTIFIED.clear();
 			PENDING_VANILLA_PROMPTS.clear();
 			PENDING_COMPLETION_PROMPTS.clear();
+			LAST_BADGE_STYLE_TICK.clear();
 			BacapInstaller.resetSession();
 		});
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
@@ -77,6 +92,7 @@ public final class CommonEvents {
 			BACAP_NOTIFIED.clear();
 			PENDING_VANILLA_PROMPTS.clear();
 			PENDING_COMPLETION_PROMPTS.clear();
+			LAST_BADGE_STYLE_TICK.clear();
 			NineLives.setServer(null);
 		});
 		// После перезагрузки датапаков (например, после установки BACAP) пересчитать прогресс.
@@ -124,6 +140,7 @@ public final class CommonEvents {
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			PENDING_VANILLA_PROMPTS.remove(handler.player.getUUID());
 			PENDING_COMPLETION_PROMPTS.remove(handler.player.getUUID());
+			LAST_BADGE_STYLE_TICK.remove(handler.player.getUUID());
 			Net.broadcastBadges(server);
 		});
 
@@ -171,7 +188,11 @@ public final class CommonEvents {
 			}
 		});
 		ServerPlayNetworking.registerGlobalReceiver(PayloadTypes.SetBadgeStylePayload.TYPE, (payload, context) -> {
-			LivesManager.setBadgeStyle(context.player(), payload.style());
+			ServerPlayer player = context.player();
+			MinecraftServer srv = NineLives.serverOf(player);
+			long tick = srv != null ? srv.getTickCount() : 0L;
+			if (!tryConsumeBadgeStyleCooldown(player.getUUID(), tick)) return;
+			LivesManager.setBadgeStyle(player, payload.style());
 		});
 		ServerPlayNetworking.registerGlobalReceiver(PayloadTypes.CompletionChoicePayload.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();

@@ -358,47 +358,47 @@ public final class Badge3DModels {
 		MeshDefinition em = new MeshDefinition();
 		PartDefinition er = em.getRoot();
 
-		// Ступенчатый объёмный 3D-силуэт сердца
+		// Ступенчатый объёмный 3D-силуэт сердца (компактный, чтобы крылья укладывались в ±5.8px)
 		sr.addOrReplaceChild("heart", CubeListBuilder.create()
 				// Верхние две доли сердца
-				.texOffs(U_HEART, V_HEART).addBox(-3.3f, -3.5f, -1.3f, 2.6f, 1.8f, 2.6f)
-				.texOffs(U_HEART, V_HEART).addBox(0.7f, -3.5f, -1.3f, 2.6f, 1.8f, 2.6f)
+				.texOffs(U_HEART, V_HEART).addBox(-2.7f, -3.1f, -1.2f, 2.2f, 1.6f, 2.4f)
+				.texOffs(U_HEART, V_HEART).addBox(0.5f, -3.1f, -1.2f, 2.2f, 1.6f, 2.4f)
 				// Основной широкий пояс
-				.texOffs(U_HEART, V_HEART).addBox(-3.9f, -2.1f, -1.5f, 7.8f, 2.6f, 3.0f)
+				.texOffs(U_HEART, V_HEART).addBox(-3.1f, -1.8f, -1.4f, 6.2f, 2.3f, 2.8f)
 				// Сужение вниз к острию
-				.texOffs(U_HEART, V_HEART).addBox(-2.9f, 0.5f, -1.3f, 5.8f, 1.5f, 2.6f)
-				.texOffs(U_HEART, V_HEART).addBox(-1.9f, 2.0f, -1.0f, 3.8f, 1.2f, 2.0f)
-				.texOffs(U_HEART, V_HEART).addBox(-0.9f, 3.2f, -0.7f, 1.8f, 1.0f, 1.4f)
+				.texOffs(U_HEART, V_HEART).addBox(-2.3f, 0.5f, -1.2f, 4.6f, 1.3f, 2.4f)
+				.texOffs(U_HEART, V_HEART).addBox(-1.5f, 1.8f, -0.95f, 3.0f, 1.1f, 1.9f)
+				.texOffs(U_HEART, V_HEART).addBox(-0.75f, 2.9f, -0.65f, 1.5f, 0.9f, 1.3f)
 				// Выпуклый центр спереди и сзади
-				.texOffs(U_HEART, V_HEART).addBox(-2.3f, -1.6f, -1.9f, 4.6f, 2.6f, 3.8f),
+				.texOffs(U_HEART, V_HEART).addBox(-1.9f, -1.4f, -1.75f, 3.8f, 2.3f, 3.5f),
 				PartPose.ZERO);
 
 		// Мягкий светящийся блик на верхней доле сердца
 		er.addOrReplaceChild("heart_glow", CubeListBuilder.create()
-				.texOffs(U_HEART, V_HEART).addBox(-2.6f, -2.6f, -1.75f, 1.8f, 1.6f, 3.5f, GLOW_PUSH),
+				.texOffs(U_HEART, V_HEART).addBox(-2.1f, -2.3f, -1.6f, 1.5f, 1.4f, 3.2f, GLOW_PUSH),
 				PartPose.ZERO);
 
-		// Левое и правое золотые крылья (шарнир у края сердца)
+		// Левое и правое золотые крылья (шарнир ±2.7px, кончики до ±5.8px — без клиппинга с эффектами)
 		CubeListBuilder leftFeather = CubeListBuilder.create()
-				.texOffs(U_GOLD, V_GOLD).addBox(-2.6f, -0.6f, -0.5f, 2.8f, 1.4f, 1.0f)
-				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-4.4f, -1.8f, -0.45f, 3.4f, 1.2f, 0.9f)
-				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-5.6f, -2.8f, -0.4f, 2.4f, 1.1f, 0.8f)
-				.texOffs(U_GOLD, V_GOLD).addBox(-3.8f, 0.6f, -0.4f, 2.6f, 1.0f, 0.8f);
+				.texOffs(U_GOLD, V_GOLD).addBox(-1.7f, -0.5f, -0.45f, 1.9f, 1.1f, 0.9f)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-2.6f, -1.4f, -0.4f, 2.1f, 1.0f, 0.8f)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-3.1f, -2.2f, -0.35f, 1.6f, 0.9f, 0.7f)
+				.texOffs(U_GOLD, V_GOLD).addBox(-2.2f, 0.45f, -0.35f, 1.7f, 0.85f, 0.7f);
 		CubeListBuilder rightFeather = CubeListBuilder.create()
-				.texOffs(U_GOLD, V_GOLD).addBox(-0.2f, -0.6f, -0.5f, 2.8f, 1.4f, 1.0f)
-				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(1.0f, -1.8f, -0.45f, 3.4f, 1.2f, 0.9f)
-				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(3.2f, -2.8f, -0.4f, 2.4f, 1.1f, 0.8f)
-				.texOffs(U_GOLD, V_GOLD).addBox(1.2f, 0.6f, -0.4f, 2.6f, 1.0f, 0.8f);
+				.texOffs(U_GOLD, V_GOLD).addBox(-0.2f, -0.5f, -0.45f, 1.9f, 1.1f, 0.9f)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(0.5f, -1.4f, -0.4f, 2.1f, 1.0f, 0.8f)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(1.5f, -2.2f, -0.35f, 1.6f, 0.9f, 0.7f)
+				.texOffs(U_GOLD, V_GOLD).addBox(0.5f, 0.45f, -0.35f, 1.7f, 0.85f, 0.7f);
 
-		sr.addOrReplaceChild("left_wing", leftFeather, PartPose.offset(-3.6f, -0.9f, 0.2f));
-		sr.addOrReplaceChild("right_wing", rightFeather, PartPose.offset(3.6f, -0.9f, 0.2f));
+		sr.addOrReplaceChild("left_wing", leftFeather, PartPose.offset(-2.7f, -0.7f, 0.15f));
+		sr.addOrReplaceChild("right_wing", rightFeather, PartPose.offset(2.7f, -0.7f, 0.15f));
 
 		er.addOrReplaceChild("left_wing_tip", CubeListBuilder.create()
-				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-5.6f, -2.8f, -0.4f, 2.4f, 1.1f, 0.8f, GLOW_PUSH),
-				PartPose.offset(-3.6f, -0.9f, 0.2f));
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-3.1f, -2.2f, -0.35f, 1.6f, 0.9f, 0.7f, GLOW_PUSH),
+				PartPose.offset(-2.7f, -0.7f, 0.15f));
 		er.addOrReplaceChild("right_wing_tip", CubeListBuilder.create()
-				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(3.2f, -2.8f, -0.4f, 2.4f, 1.1f, 0.8f, GLOW_PUSH),
-				PartPose.offset(3.6f, -0.9f, 0.2f));
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(1.5f, -2.2f, -0.35f, 1.6f, 0.9f, 0.7f, GLOW_PUSH),
+				PartPose.offset(2.7f, -0.7f, 0.15f));
 
 		RigAnimator animator = (root, emRoot, timeTicks, animate) -> {
 			float flap = animate ? Mth.sin(timeTicks * 0.22f) * 0.30f : 0.14f;
@@ -516,13 +516,13 @@ public final class Badge3DModels {
 	private static ModelPart buildHaloRing() {
 		MeshDefinition mesh = new MeshDefinition();
 		PartDefinition root = mesh.getRoot();
-		// 8 скошенных воксельных сегментов по окружности радиуса 6.8px (эффект HALO_RING)
+		// 8 скошенных воксельных сегментов по окружности радиуса 7.6px (запас снаружи всех 8 моделей)
 		for (int i = 0; i < 8; i++) {
 			float angle = (float) (i * Math.PI / 4.0);
-			float r = 6.8f;
+			float r = 7.6f;
 			PartPose seg = PartPose.offsetAndRotation(Mth.cos(angle) * r, 0f, Mth.sin(angle) * r, 0f, -angle, 0f);
 			root.addOrReplaceChild("seg_" + i, CubeListBuilder.create()
-					.texOffs(U_WHITE, V_WHITE).addBox(-0.45f, -0.4f, -2.3f, 0.9f, 0.8f, 4.6f),
+					.texOffs(U_WHITE, V_WHITE).addBox(-0.45f, -0.4f, -2.5f, 0.9f, 0.8f, 5.0f),
 					seg);
 		}
 		return bake(mesh);

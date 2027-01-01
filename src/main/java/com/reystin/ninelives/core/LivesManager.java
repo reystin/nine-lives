@@ -145,11 +145,23 @@ public final class LivesManager {
 		return true;
 	}
 
-	/** Обновить персональный стиль 3D-бейджа игрока (отклоняется в OPTED_OUT). */
+	/** Обновить персональный стиль 3D-бейджа игрока (отклоняется в OPTED_OUT; без изменений не рассылает). */
 	public static boolean setBadgeStyle(ServerPlayer player, BadgeStyle style) {
 		PlayerData data = data(player);
 		if (data.completion() == CompletionState.OPTED_OUT) return false;
+		applyBadgeStyleChanged(player, style);
+		return true;
+	}
+
+	/**
+	 * Применяет новый стиль 3D-бейджа, возвращая {@code true} только при фактическом изменении
+	 * (повторная отправка того же стиля пропускает запись и серверную рассылку).
+	 */
+	public static boolean applyBadgeStyleChanged(ServerPlayer player, BadgeStyle style) {
+		PlayerData data = data(player);
+		if (data.completion() == CompletionState.OPTED_OUT) return false;
 		BadgeStyle clean = style == null ? BadgeStyle.DEFAULT : style.sanitized();
+		if (clean.equals(data.badgeStyle())) return false;
 		player.modifyAttached(Attachments.PLAYER_DATA, d -> d.withBadgeStyle(clean));
 		Net.syncTo(player);
 		Net.broadcastBadges(NineLives.serverOf(player));

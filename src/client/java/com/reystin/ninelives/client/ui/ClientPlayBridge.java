@@ -31,11 +31,11 @@ public final class ClientPlayBridge {
 
 	/** Сохранить и синхронизировать персональный стиль 3D-бейджа игрока. */
 	public static void setBadgeStyle(BadgeStyle style) {
+		if (!ClientPlayNetworking.canSend(PayloadTypes.SetBadgeStylePayload.TYPE)) return;
 		BadgeStyle clean = style == null ? BadgeStyle.DEFAULT : style.sanitized();
 		Minecraft mc = Minecraft.getInstance();
 		UUID selfId = mc.player != null ? mc.player.getUUID() : null;
 		ClientState.applyOptimisticBadgeStyle(selfId, clean);
-		if (!ClientPlayNetworking.canSend(PayloadTypes.SetBadgeStylePayload.TYPE)) return;
 		ClientPlayNetworking.send(new PayloadTypes.SetBadgeStylePayload(clean));
 	}
 

@@ -45,7 +45,7 @@ public record BadgeStyle(
 		BadgeStyle s = sanitized();
 		return switch (s.position) {
 			case ABOVE_HEAD -> Math.max(0.28, 0.52 * s.scale + Math.max(0.0, s.heightOffset));
-			case ORBIT_HEAD -> s.heightOffset > 0.15f ? (s.heightOffset - 0.15) : 0.0;
+			case ORBIT_HEAD -> Math.max(0.0, s.heightOffset + 0.26 * s.scale - 0.34);
 			case SHOULDER_RIGHT, BACK_HALO -> 0.0;
 		};
 	}

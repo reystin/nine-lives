@@ -54,6 +54,8 @@ public class ConfigScreen extends Screen {
 	private Tab tab;
 	private float scaleValue;
 	private int dragging = DRAG_NONE;
+	/** Локальный черновик стиля во время перетаскивания слайдера (защита от сброса при входящем SyncPayload). */
+	private BadgeStyle dragPreviewStyle;
 
 	private int panelX;
 	private int panelY;
@@ -196,7 +198,7 @@ public class ConfigScreen extends Screen {
 			return;
 		}
 
-		BadgeStyle style = ClientState.ownBadgeStyle();
+		BadgeStyle style = dragPreviewStyle != null ? dragPreviewStyle : ClientState.ownBadgeStyle();
 		y = panelY + 93;
 		drawCycleRow(graphics, y, BADGE_ROW_H, Component.translatable("ninelives.config.badge_position"),
 				Component.translatable(style.position().translationKey()), mouseX, mouseY);
@@ -324,11 +326,12 @@ public class ConfigScreen extends Screen {
 	private void updateBadgeSliderFromMouse(int kind, double mouseX, boolean sendNetwork) {
 		if (!canEditProfile()) return;
 		float norm = (float) Mth.clamp((mouseX - badgeSliderX) / Math.max(1.0, badgeSliderW), 0.0, 1.0);
-		BadgeStyle cur = ClientState.ownBadgeStyle();
+		BadgeStyle cur = dragPreviewStyle != null ? dragPreviewStyle : ClientState.ownBadgeStyle();
 		BadgeStyle next = switch (kind) {
 			case DRAG_HEIGHT -> {
 				float raw = BadgeStyle.MIN_HEIGHT + norm * (BadgeStyle.MAX_HEIGHT - BadgeStyle.MIN_HEIGHT);
 				float stepped = Math.round(raw * 20f) / 20f;
+				if (stepped == 0f) stepped = 0f;
 				yield new BadgeStyle(cur.position(), cur.effect(), stepped, cur.scale(), cur.spinSpeed(), cur.glow());
 			}
 			case DRAG_SCALE -> {
@@ -345,8 +348,10 @@ public class ConfigScreen extends Screen {
 		};
 		next = next.sanitized();
 		if (sendNetwork) {
+			dragPreviewStyle = null;
 			ClientPlayBridge.setBadgeStyle(next);
 		} else {
+			dragPreviewStyle = next;
 			ClientState.applyOptimisticBadgeStyle(
 					this.minecraft != null && this.minecraft.player != null ? this.minecraft.player.getUUID() : null,
 					next);
@@ -376,6 +381,7 @@ public class ConfigScreen extends Screen {
 				if (tab != value) {
 					tab = value;
 					dragging = DRAG_NONE;
+					dragPreviewStyle = null;
 					playClick();
 				}
 				return true;
@@ -451,7 +457,10 @@ public class ConfigScreen extends Screen {
 					return true;
 				}
 				if (resetW > 0 && inside(mx, my, resetX, resetY, resetW, 19)) {
-					ClientPlayBridge.setBadgeStyle(BadgeStyle.DEFAULT);
+					dragPreviewStyle = null;
+					if (!BadgeStyle.DEFAULT.equals(cur)) {
+						ClientPlayBridge.setBadgeStyle(BadgeStyle.DEFAULT);
+					}
 					playClick();
 					return true;
 				}
@@ -499,23 +508,27 @@ public class ConfigScreen extends Screen {
 			return true;
 		}
 		if (tab == Tab.BADGE_3D && canEditProfile()) {
-			BadgeStyle cur = ClientState.ownBadgeStyle();
+			BadgeStyle cur = dragPreviewStyle != null ? dragPreviewStyle : ClientState.ownBadgeStyle();
 			if (inside(mouseX, mouseY, badgeSliderX - 4, heightSliderY - 11, badgeSliderW + 8, 22)) {
 				float nextH = Math.round((cur.heightOffset() + dir * 0.05f) * 20f) / 20f;
-				ClientPlayBridge.setBadgeStyle(new BadgeStyle(
-						cur.position(), cur.effect(), nextH, cur.scale(), cur.spinSpeed(), cur.glow()));
+				if (nextH == 0f) nextH = 0f;
+				BadgeStyle next = new BadgeStyle(
+						cur.position(), cur.effect(), nextH, cur.scale(), cur.spinSpeed(), cur.glow()).sanitized();
+				if (!next.equals(cur)) ClientPlayBridge.setBadgeStyle(next);
 				return true;
 			}
 			if (inside(mouseX, mouseY, badgeSliderX - 4, scaleSliderY - 11, badgeSliderW + 8, 22)) {
 				float nextS = Math.round((cur.scale() + dir * 0.05f) * 20f) / 20f;
-				ClientPlayBridge.setBadgeStyle(new BadgeStyle(
-						cur.position(), cur.effect(), cur.heightOffset(), nextS, cur.spinSpeed(), cur.glow()));
+				BadgeStyle next = new BadgeStyle(
+						cur.position(), cur.effect(), cur.heightOffset(), nextS, cur.spinSpeed(), cur.glow()).sanitized();
+				if (!next.equals(cur)) ClientPlayBridge.setBadgeStyle(next);
 				return true;
 			}
 			if (inside(mouseX, mouseY, badgeSliderX - 4, spinSliderY - 11, badgeSliderW + 8, 22)) {
 				float nextSp = Math.round((cur.spinSpeed() + dir * 0.25f) * 4f) / 4f;
-				ClientPlayBridge.setBadgeStyle(new BadgeStyle(
-						cur.position(), cur.effect(), cur.heightOffset(), cur.scale(), nextSp, cur.glow()));
+				BadgeStyle next = new BadgeStyle(
+						cur.position(), cur.effect(), cur.heightOffset(), cur.scale(), nextSp, cur.glow()).sanitized();
+				if (!next.equals(cur)) ClientPlayBridge.setBadgeStyle(next);
 				return true;
 			}
 		}
