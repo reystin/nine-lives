@@ -145,6 +145,17 @@ public final class LivesManager {
 		return true;
 	}
 
+	/** Обновить персональный стиль 3D-бейджа игрока (отклоняется в OPTED_OUT). */
+	public static boolean setBadgeStyle(ServerPlayer player, BadgeStyle style) {
+		PlayerData data = data(player);
+		if (data.completion() == CompletionState.OPTED_OUT) return false;
+		BadgeStyle clean = style == null ? BadgeStyle.DEFAULT : style.sanitized();
+		player.modifyAttached(Attachments.PLAYER_DATA, d -> d.withBadgeStyle(clean));
+		Net.syncTo(player);
+		Net.broadcastBadges(NineLives.serverOf(player));
+		return true;
+	}
+
 	/**
 	 * Эгида Мастера: в режиме MASTER_HALF_HEART раз в 60 секунд поглощает один
 	 * удар (кроме /kill и пустоты). Возвращает true, если удар отменён.

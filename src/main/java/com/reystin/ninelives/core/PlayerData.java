@@ -27,17 +27,18 @@ public record PlayerData(
 		Set<String> unlockedBadges,
 		String activeBadge,
 		int livesGivenTotal,
-		long aegisReadyAt
+		long aegisReadyAt,
+		BadgeStyle badgeStyle
 ) {
 	public static final PlayerData DEFAULT = new PlayerData(
 			0, Set.of(), 0, 0, false, 0L, false,
-			CompletionState.ACTIVE.id, false, false, Set.of(), "", 0, 0L);
+			CompletionState.ACTIVE.id, false, false, Set.of(), "", 0, 0L, BadgeStyle.DEFAULT);
 
 	/** Совместимый 7-аргументный конструктор (для тестов и дефолтной инициализации). */
 	public PlayerData(int lives, Set<String> counted, int periodicVanilla, int periodicBacap,
 			boolean eliminated, long protectionUntil, boolean newLifePulse) {
 		this(lives, counted, periodicVanilla, periodicBacap, eliminated, protectionUntil, newLifePulse,
-				CompletionState.ACTIVE.id, false, false, new HashSet<>(), "", 0, 0L);
+				CompletionState.ACTIVE.id, false, false, new HashSet<>(), "", 0, 0L, BadgeStyle.DEFAULT);
 	}
 
 	public CompletionState completion() {
@@ -47,73 +48,80 @@ public record PlayerData(
 	public PlayerData withLives(int newLives) {
 		return new PlayerData(newLives, counted, periodicVanilla, periodicBacap, eliminated, protectionUntil,
 				newLifePulse, completionState, fullHeartUnlocked, completionPrompted, unlockedBadges,
-				activeBadge, livesGivenTotal, aegisReadyAt);
+				activeBadge, livesGivenTotal, aegisReadyAt, badgeStyle);
 	}
 
 	public PlayerData withLivesAndPulse(int newLives, boolean pulse) {
 		return new PlayerData(newLives, counted, periodicVanilla, periodicBacap, eliminated, protectionUntil,
 				pulse, completionState, fullHeartUnlocked, completionPrompted, unlockedBadges,
-				activeBadge, livesGivenTotal, aegisReadyAt);
+				activeBadge, livesGivenTotal, aegisReadyAt, badgeStyle);
 	}
 
 	public PlayerData withEliminatedAndProtection(boolean newEliminated, long newProtectionUntil) {
 		return new PlayerData(lives, counted, periodicVanilla, periodicBacap, newEliminated, newProtectionUntil,
 				newLifePulse, completionState, fullHeartUnlocked, completionPrompted, unlockedBadges,
-				activeBadge, livesGivenTotal, aegisReadyAt);
+				activeBadge, livesGivenTotal, aegisReadyAt, badgeStyle);
 	}
 
 	public PlayerData withProtectionUntil(long newProtectionUntil) {
 		return new PlayerData(lives, counted, periodicVanilla, periodicBacap, eliminated, newProtectionUntil,
 				newLifePulse, completionState, fullHeartUnlocked, completionPrompted, unlockedBadges,
-				activeBadge, livesGivenTotal, aegisReadyAt);
+				activeBadge, livesGivenTotal, aegisReadyAt, badgeStyle);
 	}
 
 	public PlayerData withNewLifePulse(boolean pulse) {
 		return new PlayerData(lives, counted, periodicVanilla, periodicBacap, eliminated, protectionUntil,
 				pulse, completionState, fullHeartUnlocked, completionPrompted, unlockedBadges,
-				activeBadge, livesGivenTotal, aegisReadyAt);
+				activeBadge, livesGivenTotal, aegisReadyAt, badgeStyle);
 	}
 
 	public PlayerData withAdvancementProgress(Set<String> newCounted, int newPv, int newPb, boolean pulse) {
 		return new PlayerData(lives, newCounted, newPv, newPb, eliminated, protectionUntil,
 				pulse, completionState, fullHeartUnlocked, completionPrompted, unlockedBadges,
-				activeBadge, livesGivenTotal, aegisReadyAt);
+				activeBadge, livesGivenTotal, aegisReadyAt, badgeStyle);
 	}
 
 	public PlayerData withCompletionState(CompletionState state) {
 		return new PlayerData(lives, counted, periodicVanilla, periodicBacap, eliminated, protectionUntil,
 				newLifePulse, state.id, fullHeartUnlocked, completionPrompted, unlockedBadges,
-				activeBadge, livesGivenTotal, aegisReadyAt);
+				activeBadge, livesGivenTotal, aegisReadyAt, badgeStyle);
 	}
 
 	public PlayerData withFullHeartUnlocked(boolean unlocked) {
 		return new PlayerData(lives, counted, periodicVanilla, periodicBacap, eliminated, protectionUntil,
 				newLifePulse, completionState, unlocked, completionPrompted, unlockedBadges,
-				activeBadge, livesGivenTotal, aegisReadyAt);
+				activeBadge, livesGivenTotal, aegisReadyAt, badgeStyle);
 	}
 
 	public PlayerData withCompletionPrompted(boolean prompted) {
 		return new PlayerData(lives, counted, periodicVanilla, periodicBacap, eliminated, protectionUntil,
 				newLifePulse, completionState, fullHeartUnlocked, prompted, unlockedBadges,
-				activeBadge, livesGivenTotal, aegisReadyAt);
+				activeBadge, livesGivenTotal, aegisReadyAt, badgeStyle);
 	}
 
 	public PlayerData withBadges(Set<String> newUnlocked, String newActive) {
 		return new PlayerData(lives, counted, periodicVanilla, periodicBacap, eliminated, protectionUntil,
 				newLifePulse, completionState, fullHeartUnlocked, completionPrompted, newUnlocked,
-				newActive == null ? "" : newActive, livesGivenTotal, aegisReadyAt);
+				newActive == null ? "" : newActive, livesGivenTotal, aegisReadyAt, badgeStyle);
 	}
 
 	public PlayerData withLivesGivenTotal(int total) {
 		return new PlayerData(lives, counted, periodicVanilla, periodicBacap, eliminated, protectionUntil,
 				newLifePulse, completionState, fullHeartUnlocked, completionPrompted, unlockedBadges,
-				activeBadge, total, aegisReadyAt);
+				activeBadge, total, aegisReadyAt, badgeStyle);
 	}
 
 	public PlayerData withAegisReadyAt(long readyAt) {
 		return new PlayerData(lives, counted, periodicVanilla, periodicBacap, eliminated, protectionUntil,
 				newLifePulse, completionState, fullHeartUnlocked, completionPrompted, unlockedBadges,
-				activeBadge, livesGivenTotal, readyAt);
+				activeBadge, livesGivenTotal, readyAt, badgeStyle);
+	}
+
+	public PlayerData withBadgeStyle(BadgeStyle newStyle) {
+		return new PlayerData(lives, counted, periodicVanilla, periodicBacap, eliminated, protectionUntil,
+				newLifePulse, completionState, fullHeartUnlocked, completionPrompted, unlockedBadges,
+				activeBadge, livesGivenTotal, aegisReadyAt,
+				newStyle == null ? BadgeStyle.DEFAULT : newStyle.sanitized());
 	}
 
 	public static final Codec<PlayerData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -130,10 +138,11 @@ public record PlayerData(
 			Codec.STRING.listOf().optionalFieldOf("unlocked_badges", List.of()).forGetter(d -> List.copyOf(d.unlockedBadges)),
 			Codec.STRING.optionalFieldOf("active_badge", "").forGetter(PlayerData::activeBadge),
 			Codec.INT.optionalFieldOf("lives_given_total", 0).forGetter(PlayerData::livesGivenTotal),
-			Codec.LONG.optionalFieldOf("aegis_ready_at", 0L).forGetter(PlayerData::aegisReadyAt)
+			Codec.LONG.optionalFieldOf("aegis_ready_at", 0L).forGetter(PlayerData::aegisReadyAt),
+			BadgeStyle.CODEC.optionalFieldOf("badge_style", BadgeStyle.DEFAULT).forGetter(PlayerData::badgeStyle)
 	).apply(instance, (lives, countedList, pv, pb, eliminated, protection, pulse,
-			completionState, fullHeart, prompted, badgesList, activeBadge, givenTotal, aegisReadyAt) ->
+			completionState, fullHeart, prompted, badgesList, activeBadge, givenTotal, aegisReadyAt, badgeStyle) ->
 			new PlayerData(lives, new HashSet<>(countedList), pv, pb, eliminated, protection, pulse,
 					completionState, fullHeart, prompted, new HashSet<>(badgesList), activeBadge,
-					givenTotal, aegisReadyAt)));
+					givenTotal, aegisReadyAt, badgeStyle == null ? BadgeStyle.DEFAULT : badgeStyle.sanitized())));
 }

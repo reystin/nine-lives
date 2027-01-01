@@ -19,6 +19,8 @@ public class NLClientConfig {
 	public boolean particles = true;
 	public boolean colorVignette = true;
 	public boolean sounds = true;
+	/** Показывать 3D-бейджи над игроками на экране этого клиента. */
+	public boolean overheadBadges = true;
 	/** Масштаб интерфейса мода (1.0 = как ваниль). */
 	public float uiScale = 1.0f;
 
@@ -29,15 +31,19 @@ public class NLClientConfig {
 		return instance;
 	}
 
+	public static NLClientConfig fromJson(String json) {
+		NLClientConfig parsed = json == null || json.isBlank() ? new NLClientConfig() : GSON.fromJson(json, NLClientConfig.class);
+		if (parsed == null) parsed = new NLClientConfig();
+		parsed.sanitize();
+		return parsed;
+	}
+
 	public static void load() {
 		Path path = configPath();
 		try {
 			if (Files.exists(path)) {
-				instance = GSON.fromJson(Files.readString(path), NLClientConfig.class);
-				if (instance != null) {
-					instance.sanitize();
-					return;
-				}
+				instance = fromJson(Files.readString(path));
+				return;
 			}
 		} catch (Exception e) {
 			NineLives.LOGGER.error("[Nine Lives] failed to read client config, using defaults", e);

@@ -902,6 +902,7 @@ public class NineLivesGameTests {
 		eq(helper, "", parsed.activeBadge(), "defaults activeBadge empty");
 		eq(helper, 0, parsed.unlockedBadges().size(), "defaults unlockedBadges empty");
 		eq(helper, 0L, parsed.aegisReadyAt(), "defaults aegisReadyAt=0");
+		eq(helper, com.reystin.ninelives.core.BadgeStyle.DEFAULT, parsed.badgeStyle(), "defaults badgeStyle");
 		helper.succeed();
 	}
 
@@ -1105,6 +1106,62 @@ public class NineLivesGameTests {
 		} finally {
 			NineLives.config().chatLanguage = prevLang;
 		}
+		helper.succeed();
+	}
+
+	/** BadgeStyle.sanitized() жёстко зажимает NaN/Inf/экстремальные значения и неизвестные ID. */
+	@GameTest
+	public void badgeStyleSanitizationClampsHostileValues(GameTestHelper helper) {
+		var bad = new com.reystin.ninelives.core.BadgeStyle(
+				null, null, Float.NaN, 999.0f, Float.NEGATIVE_INFINITY, false).sanitized();
+		eq(helper, com.reystin.ninelives.core.BadgeStyle.Position.ABOVE_HEAD, bad.position(), "null position defaults");
+		eq(helper, com.reystin.ninelives.core.BadgeStyle.Effect.SPARKLES, bad.effect(), "null effect defaults");
+		eq(helper, 0.0f, bad.heightOffset(), "NaN height defaults to 0");
+		eq(helper, com.reystin.ninelives.core.BadgeStyle.MAX_SCALE, bad.scale(), "huge scale clamped to 1.50");
+		eq(helper, 1.0f, bad.spinSpeed(), "infinite spin defaults to 1.0");
+		isFalse(helper, bad.glow(), "glow flag preserved");
+
+		var low = new com.reystin.ninelives.core.BadgeStyle(
+				com.reystin.ninelives.core.BadgeStyle.Position.BACK_HALO,
+				com.reystin.ninelives.core.BadgeStyle.Effect.NONE, -50f, -2f, -3f, true).sanitized();
+		eq(helper, com.reystin.ninelives.core.BadgeStyle.MIN_HEIGHT, low.heightOffset(), "low height clamped to -0.30");
+		eq(helper, com.reystin.ninelives.core.BadgeStyle.MIN_SCALE, low.scale(), "low scale clamped to 0.60");
+		eq(helper, com.reystin.ninelives.core.BadgeStyle.MIN_SPIN, low.spinSpeed(), "negative spin clamped to 0.0");
+
+		eq(helper, com.reystin.ninelives.core.BadgeStyle.Position.ABOVE_HEAD,
+				com.reystin.ninelives.core.BadgeStyle.Position.byId("bogus"), "unknown pos falls back");
+		eq(helper, com.reystin.ninelives.core.BadgeStyle.Effect.SPARKLES,
+				com.reystin.ninelives.core.BadgeStyle.Effect.byWireId(99), "unknown wireId falls back");
+		helper.succeed();
+	}
+
+	/** Настройка стиля 3D-бейджа сохраняется в PlayerData, переживает кодек и отклоняется в OPTED_OUT. */
+	@GameTest
+	public void badgeStylePersistenceAndOptedOutGuard(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		LivesManager.setLives(p, 9, false);
+		var custom = new com.reystin.ninelives.core.BadgeStyle(
+				com.reystin.ninelives.core.BadgeStyle.Position.SHOULDER_RIGHT,
+				com.reystin.ninelives.core.BadgeStyle.Effect.HALO_RING, 0.25f, 1.25f, 1.75f, false);
+		isTrue(helper, LivesManager.setBadgeStyle(p, custom), "active player can set badge style");
+		eq(helper, custom, LivesManager.data(p).badgeStyle(), "style saved on PlayerData");
+
+		var encoded = PlayerData.CODEC.encodeStart(JsonOps.INSTANCE, LivesManager.data(p)).getOrThrow();
+		var decoded = PlayerData.CODEC.parse(JsonOps.INSTANCE, encoded).getOrThrow();
+		eq(helper, custom, decoded.badgeStyle(), "PlayerData codec preserves badgeStyle");
+
+		LivesManager.setCompletionState(p, com.reystin.ninelives.core.CompletionState.OPTED_OUT);
+		isFalse(helper, LivesManager.setBadgeStyle(p, com.reystin.ninelives.core.BadgeStyle.DEFAULT),
+				"opted-out player cannot mutate badgeStyle");
+		helper.succeed();
+	}
+
+	/** Старый клиентский конфиг без overheadBadges десериализуется с overheadBadges = true. */
+	@GameTest
+	public void legacyClientConfigDefaultsOverheadBadgesTrue(GameTestHelper helper) {
+		var parsed = com.reystin.ninelives.config.NLClientConfig.fromJson("{\"hudEnabled\":true,\"animations\":false}");
+		isTrue(helper, parsed.overheadBadges, "legacy client config missing overheadBadges defaults to true");
+		isFalse(helper, parsed.animations, "existing fields still respected");
 		helper.succeed();
 	}
 }
