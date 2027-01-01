@@ -1,6 +1,7 @@
 package com.reystin.ninelives.net;
 
 import com.reystin.ninelives.NineLives;
+import com.reystin.ninelives.core.BadgeStyle;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -99,6 +100,19 @@ public final class PayloadTypes {
 		}
 	}
 
+	/** Настройка персонального стиля 3D-бейджа игрока (синхронизируется всем клиентам). */
+	public record SetBadgeStylePayload(BadgeStyle style) implements CustomPacketPayload {
+		public static final CustomPacketPayload.Type<SetBadgeStylePayload> TYPE =
+				new CustomPacketPayload.Type<>(id("set_badge_style"));
+		public static final StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, SetBadgeStylePayload> CODEC =
+				StreamCodec.composite(BadgeStyle.STREAM_CODEC, SetBadgeStylePayload::style, SetBadgeStylePayload::new);
+
+		@Override
+		public CustomPacketPayload.Type<SetBadgeStylePayload> type() {
+			return TYPE;
+		}
+	}
+
 	/** Выбор при 100% достижений: 0 = отключить мод (простой режим), 1 = Мастер пол-сердца. */
 	public record CompletionChoicePayload(int choice) implements CustomPacketPayload {
 		public static final CustomPacketPayload.Type<CompletionChoicePayload> TYPE =
@@ -133,7 +147,8 @@ public final class PayloadTypes {
 			boolean fullHeartUnlocked,
 			int aegisCooldownSeconds,
 			String activeBadge,
-			List<String> unlockedBadges
+			List<String> unlockedBadges,
+			BadgeStyle badgeStyle
 	) implements CustomPacketPayload {
 		public static final CustomPacketPayload.Type<SyncPayload> TYPE =
 				new CustomPacketPayload.Type<>(id("sync"));
@@ -164,6 +179,7 @@ public final class PayloadTypes {
 			for (String b : p.unlockedBadges) {
 				ByteBufCodecs.STRING_UTF8.encode(buf, b);
 			}
+			BadgeStyle.STREAM_CODEC.encode(buf, p.badgeStyle == null ? BadgeStyle.DEFAULT : p.badgeStyle);
 		}
 
 		private static SyncPayload decode(net.minecraft.network.RegistryFriendlyByteBuf buf) {
@@ -187,9 +203,10 @@ public final class PayloadTypes {
 			for (int i = 0; i < badgeCount; i++) {
 				unlocked.add(ByteBufCodecs.STRING_UTF8.decode(buf));
 			}
+			BadgeStyle style = BadgeStyle.STREAM_CODEC.decode(buf);
 			return new SyncPayload(lives, advCount, progress, perLife, mode, protectionSeconds,
 					protectionMaxSeconds, eliminated, newLifePulse, modeDone, modeTotal,
-					completionState, fullHeartUnlocked, aegisCooldownSeconds, activeBadge, unlocked);
+					completionState, fullHeartUnlocked, aegisCooldownSeconds, activeBadge, unlocked, style);
 		}
 
 		@Override
@@ -379,11 +396,12 @@ public final class PayloadTypes {
 		}
 	}
 
-	/** Синхронизация бейджей всех игроков в Tab и списка хард/супер-челленджей для дерева достижений. */
+	/** Синхронизация бейджей, стилей 3D-бейджей всех игроков и списка хард/супер-челленджей. */
 	public record BadgesSyncPayload(
 			Map<UUID, String> playerBadges,
 			Map<UUID, Integer> playerStates,
-			Set<String> hardAdvancementIds
+			Set<String> hardAdvancementIds,
+			Map<UUID, BadgeStyle> playerBadgeStyles
 	) implements CustomPacketPayload {
 		public static final CustomPacketPayload.Type<BadgesSyncPayload> TYPE =
 				new CustomPacketPayload.Type<>(id("badges_sync"));
@@ -405,6 +423,12 @@ public final class PayloadTypes {
 			for (String id : p.hardAdvancementIds) {
 				ByteBufCodecs.STRING_UTF8.encode(buf, id);
 			}
+			Map<UUID, BadgeStyle> styles = p.playerBadgeStyles == null ? Map.of() : p.playerBadgeStyles;
+			ByteBufCodecs.VAR_INT.encode(buf, styles.size());
+			for (var e : styles.entrySet()) {
+				net.minecraft.core.UUIDUtil.STREAM_CODEC.encode(buf, e.getKey());
+				BadgeStyle.STREAM_CODEC.encode(buf, e.getValue());
+			}
 		}
 
 		private static BadgesSyncPayload decode(net.minecraft.network.RegistryFriendlyByteBuf buf) {
@@ -423,7 +447,12 @@ public final class PayloadTypes {
 			for (int i = 0; i < hc; i++) {
 				hard.add(ByteBufCodecs.STRING_UTF8.decode(buf));
 			}
-			return new BadgesSyncPayload(badges, states, hard);
+			int stc = ByteBufCodecs.VAR_INT.decode(buf);
+			Map<UUID, BadgeStyle> styles = new HashMap<>(stc);
+			for (int i = 0; i < stc; i++) {
+				styles.put(net.minecraft.core.UUIDUtil.STREAM_CODEC.decode(buf), BadgeStyle.STREAM_CODEC.decode(buf));
+			}
+			return new BadgesSyncPayload(badges, states, hard, styles);
 		}
 
 		@Override

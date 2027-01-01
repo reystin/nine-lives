@@ -1164,4 +1164,53 @@ public class NineLivesGameTests {
 		isFalse(helper, parsed.animations, "existing fields still respected");
 		helper.succeed();
 	}
+
+	/** Стиль 3D-бейджа попадает в SyncPayload и BadgesSyncPayload, проходит StreamCodec и исключается для OPTED_OUT. */
+	@GameTest
+	public void badgeStyleSyncPayloadsAndOptedOutExclusion(GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		ServerPlayer a = player(helper);
+		ServerPlayer b = player(helper);
+		LivesManager.setLives(a, 9, false);
+		LivesManager.setLives(b, 9, false);
+		com.reystin.ninelives.advancement.NineLivesAdvancements.unlockBadge(a, com.reystin.ninelives.core.Badge.TIER_100);
+		com.reystin.ninelives.advancement.NineLivesAdvancements.unlockBadge(b, com.reystin.ninelives.core.Badge.DRAGON_SLAYER);
+
+		var custom = new com.reystin.ninelives.core.BadgeStyle(
+				com.reystin.ninelives.core.BadgeStyle.Position.ORBIT_HEAD,
+				com.reystin.ninelives.core.BadgeStyle.Effect.ORBIT_RUNES, 0.35f, 1.30f, 2.0f, false);
+		isTrue(helper, LivesManager.setBadgeStyle(a, custom), "a sets custom style");
+		LivesManager.setCompletionState(b, com.reystin.ninelives.core.CompletionState.OPTED_OUT);
+
+		var sync = ServerMessages.buildSync(a);
+		eq(helper, custom, sync.badgeStyle(), "SyncPayload carries custom badgeStyle");
+
+		var badgesSync = com.reystin.ninelives.core.Net.buildBadgesSync(server);
+		eq(helper, custom, badgesSync.playerBadgeStyles().get(a.getUUID()), "BadgesSyncPayload carries a's custom style");
+		isFalse(helper, badgesSync.playerBadgeStyles().containsKey(b.getUUID()), "OPTED_OUT player excluded from playerBadgeStyles");
+
+		var buf = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), server.registryAccess());
+		try {
+			var hostile = new com.reystin.ninelives.core.BadgeStyle(
+					com.reystin.ninelives.core.BadgeStyle.Position.BACK_HALO,
+					com.reystin.ninelives.core.BadgeStyle.Effect.HALO_RING, 99f, -5f, Float.NaN, true);
+			com.reystin.ninelives.net.PayloadTypes.SetBadgeStylePayload.CODEC.encode(
+					buf, new com.reystin.ninelives.net.PayloadTypes.SetBadgeStylePayload(hostile));
+			var decodedSet = com.reystin.ninelives.net.PayloadTypes.SetBadgeStylePayload.CODEC.decode(buf);
+			eq(helper, com.reystin.ninelives.core.BadgeStyle.MAX_HEIGHT, decodedSet.style().heightOffset(), "wire height clamped");
+			eq(helper, com.reystin.ninelives.core.BadgeStyle.MIN_SCALE, decodedSet.style().scale(), "wire scale clamped");
+			eq(helper, 1.0f, decodedSet.style().spinSpeed(), "wire NaN spin defaults");
+
+			com.reystin.ninelives.net.PayloadTypes.SyncPayload.CODEC.encode(buf, sync);
+			var decodedSync = com.reystin.ninelives.net.PayloadTypes.SyncPayload.CODEC.decode(buf);
+			eq(helper, custom, decodedSync.badgeStyle(), "SyncPayload wire roundtrip preserves badgeStyle");
+
+			com.reystin.ninelives.net.PayloadTypes.BadgesSyncPayload.CODEC.encode(buf, badgesSync);
+			var decodedBadges = com.reystin.ninelives.net.PayloadTypes.BadgesSyncPayload.CODEC.decode(buf);
+			eq(helper, custom, decodedBadges.playerBadgeStyles().get(a.getUUID()), "BadgesSyncPayload wire roundtrip preserves style");
+		} finally {
+			buf.release();
+		}
+		helper.succeed();
+	}
 }

@@ -214,6 +214,7 @@ public final class ServerMessages {
 				mode, protection, maxProtection, data.eliminated(), data.newLifePulse(),
 				mp.done(), mp.total(),
 				data.completion().wireId, data.fullHeartUnlocked(), aegisCooldown,
-				data.activeBadge(), java.util.List.copyOf(data.unlockedBadges()));
+				data.activeBadge(), java.util.List.copyOf(data.unlockedBadges()),
+				data.badgeStyle() == null ? BadgeStyle.DEFAULT : data.badgeStyle().sanitized());
 	}
 }

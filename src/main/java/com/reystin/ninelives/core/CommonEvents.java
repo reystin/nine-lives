@@ -170,6 +170,9 @@ public final class CommonEvents {
 				Net.sendIfModded(player, ScreenData.build(player));
 			}
 		});
+		ServerPlayNetworking.registerGlobalReceiver(PayloadTypes.SetBadgeStylePayload.TYPE, (payload, context) -> {
+			LivesManager.setBadgeStyle(context.player(), payload.style());
+		});
 		ServerPlayNetworking.registerGlobalReceiver(PayloadTypes.CompletionChoicePayload.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();
 			if (payload.choice() != 0 && payload.choice() != 1) return;

@@ -1,5 +1,6 @@
 package com.reystin.ninelives.client;
 
+import com.reystin.ninelives.core.BadgeStyle;
 import com.reystin.ninelives.core.CompletionState;
 import com.reystin.ninelives.net.PayloadTypes;
 import net.minecraft.network.chat.Component;
@@ -34,8 +35,14 @@ public final class ClientState {
 	/** Компактные всплывающие анимации рядом со счётчиком жизней на HUD (замена тостов). */
 	public static final List<HudFloat> hudFloats = new ArrayList<>();
 
-	/** Активные бейджи игроков (UUID -> badgeId) для анимированной отрисовки в Tab. */
+	/** Активные бейджи игроков (UUID -> badgeId) для анимированной отрисовки в Tab и 3D. */
 	public static final Map<UUID, String> tabBadges = new ConcurrentHashMap<>();
+
+	/** Персональные стили 3D-бейджей игроков (UUID -> BadgeStyle). */
+	public static final Map<UUID, BadgeStyle> tabBadgeStyles = new ConcurrentHashMap<>();
+
+	/** Оптимистичный локальный стиль собственного 3D-бейджа до прихода sync с сервера. */
+	private static volatile BadgeStyle optimisticOwnStyle;
 
 	/** Состояние завершения игроков (UUID -> CompletionState.wireId). */
 	public static final Map<UUID, Integer> tabStates = new ConcurrentHashMap<>();
@@ -91,6 +98,7 @@ public final class ClientState {
 
 	public static synchronized void onSync(PayloadTypes.SyncPayload payload) {
 		long now = System.nanoTime();
+		optimisticOwnStyle = null;
 		if (payload.completionState() == CompletionState.OPTED_OUT.wireId) {
 			// Немедленно убираем все эффекты, чтобы экран мгновенно стал чистой ванилью.
 			vignetteStartNanos = 0L;
@@ -136,10 +144,31 @@ public final class ClientState {
 	public static synchronized void onBadgesSync(PayloadTypes.BadgesSyncPayload payload) {
 		tabBadges.clear();
 		tabBadges.putAll(payload.playerBadges());
+		tabBadgeStyles.clear();
+		if (payload.playerBadgeStyles() != null) {
+			tabBadgeStyles.putAll(payload.playerBadgeStyles());
+		}
 		tabStates.clear();
 		tabStates.putAll(payload.playerStates());
 		hardAdvancementIds.clear();
 		hardAdvancementIds.addAll(payload.hardAdvancementIds());
+	}
+
+	/** Текущий стиль 3D-бейджа локального игрока (с учётом оптимистичного обновления из UI). */
+	public static BadgeStyle ownBadgeStyle() {
+		BadgeStyle opt = optimisticOwnStyle;
+		if (opt != null) return opt;
+		PayloadTypes.SyncPayload s = sync;
+		return s != null && s.badgeStyle() != null ? s.badgeStyle() : BadgeStyle.DEFAULT;
+	}
+
+	/** Мгновенное локальное обновление стиля своего 3D-бейджа до ответа сервера. */
+	public static synchronized void applyOptimisticBadgeStyle(UUID selfUuid, BadgeStyle style) {
+		BadgeStyle clean = style == null ? BadgeStyle.DEFAULT : style.sanitized();
+		optimisticOwnStyle = clean;
+		if (selfUuid != null) {
+			tabBadgeStyles.put(selfUuid, clean);
+		}
 	}
 
 	/** Добавить компактный всплывающий чип прямо над счётчиком жизней HUD. */
@@ -257,6 +286,8 @@ public final class ClientState {
 		flyingHearts.clear();
 		hudFloats.clear();
 		tabBadges.clear();
+		tabBadgeStyles.clear();
+		optimisticOwnStyle = null;
 		tabStates.clear();
 		hardAdvancementIds.clear();
 		com.reystin.ninelives.client.ui.AdvancementJump.clear();

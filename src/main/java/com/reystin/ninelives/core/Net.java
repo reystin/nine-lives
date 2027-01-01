@@ -29,6 +29,7 @@ public final class Net {
 		PayloadTypeRegistry.serverboundPlay().register(PayloadTypes.GivePayload.TYPE, PayloadTypes.GivePayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(PayloadTypes.ModeSelectPayload.TYPE, PayloadTypes.ModeSelectPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(PayloadTypes.SelectBadgePayload.TYPE, PayloadTypes.SelectBadgePayload.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(PayloadTypes.SetBadgeStylePayload.TYPE, PayloadTypes.SetBadgeStylePayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(PayloadTypes.CompletionChoicePayload.TYPE, PayloadTypes.CompletionChoicePayload.CODEC);
 		// S2C
 		PayloadTypeRegistry.clientboundPlay().register(PayloadTypes.SyncPayload.TYPE, PayloadTypes.SyncPayload.CODEC);
@@ -60,10 +61,11 @@ public final class Net {
 		sendIfModded(player, ServerMessages.buildSync(player));
 	}
 
-	/** Сборка пакета бейджей всех игроков + списка хард/супер-челленджей. */
+	/** Сборка пакета бейджей и стилей 3D-бейджей всех игроков + списка хард/супер-челленджей. */
 	public static PayloadTypes.BadgesSyncPayload buildBadgesSync(MinecraftServer server) {
 		Map<UUID, String> badges = new HashMap<>();
 		Map<UUID, Integer> states = new HashMap<>();
+		Map<UUID, BadgeStyle> styles = new HashMap<>();
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 			PlayerData data = p.getAttached(Attachments.PLAYER_DATA);
 			if (data == null) continue;
@@ -71,10 +73,11 @@ public final class Net {
 			if (data.completion() != CompletionState.OPTED_OUT
 					&& data.activeBadge() != null && !data.activeBadge().isEmpty()) {
 				badges.put(p.getUUID(), data.activeBadge());
+				styles.put(p.getUUID(), data.badgeStyle() == null ? BadgeStyle.DEFAULT : data.badgeStyle().sanitized());
 			}
 		}
 		Set<String> hardIds = AdvancementCounter.collectHardIds(server);
-		return new PayloadTypes.BadgesSyncPayload(badges, states, hardIds);
+		return new PayloadTypes.BadgesSyncPayload(badges, states, hardIds, styles);
 	}
 
 	public static void sendBadgesTo(ServerPlayer player) {
