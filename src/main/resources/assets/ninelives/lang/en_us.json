@@ -104,7 +104,7 @@
 	"ninelives.screen.nearest": "Closest to completion",
 	"ninelives.screen.detail_progress": "Completion: %s%%",
 	"ninelives.screen.detail_status": "Status: %s",
-	"ninelives.screen.hint": "Scroll with the mouse wheel, click an advancement for details",
+	"ninelives.screen.hint": "Scroll to browse · click for details",
 	"ninelives.screen.no_advancements": "No advancements available",
 	"ninelives.screen.bacap_missing": "The BACAP datapack is not installed",
 	"ninelives.cmd.info.give_hint": "Give a life: %s",
@@ -116,5 +116,16 @@
 	"ninelives.bacap.fail_invalid_zip": "The downloaded file is not a valid datapack. Install it manually: %s",
 	"ninelives.screen.waiting": "Waiting for data…",
 	"ninelives.screen.super_list": "Super challenges",
-	"ninelives.screen.give_available": "You can give up to %s"
+	"ninelives.screen.give_available": "You can give up to %s",
+	"ninelives.msg.player_offline": "That player is no longer online.",
+	"ninelives.toast.life_gained_multi": "+%s Lives",
+	"ninelives.toast.transfer_from_multi": "+%s Lives from %s",
+	"ninelives.toast.transfer_to_multi": "Sent %s lives to %s",
+	"ninelives.screen.revive": "Revive",
+	"ninelives.screen.revive_to": "Revive %s",
+	"ninelives.screen.settings_tooltip": "Nine Lives settings",
+	"ninelives.config.on": "ON",
+	"ninelives.config.off": "OFF",
+	"ninelives.observer.banner": "Spectating · Return: /ninelives give %s",
+	"ninelives.bacap.manual_short": "Modrinth"
 }

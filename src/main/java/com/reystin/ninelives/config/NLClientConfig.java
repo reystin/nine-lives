@@ -33,13 +33,22 @@ public class NLClientConfig {
 		try {
 			if (Files.exists(path)) {
 				instance = GSON.fromJson(Files.readString(path), NLClientConfig.class);
-				if (instance != null) return;
+				if (instance != null) {
+					instance.sanitize();
+					return;
+				}
 			}
 		} catch (Exception e) {
 			NineLives.LOGGER.error("[Nine Lives] failed to read client config, using defaults", e);
 		}
 		instance = new NLClientConfig();
+		instance.sanitize();
 		instance.save();
+	}
+
+	public void sanitize() {
+		if (!Float.isFinite(uiScale)) uiScale = 1.0f;
+		uiScale = Math.max(0.5f, Math.min(2.0f, uiScale));
 	}
 
 	public void save() {

@@ -90,22 +90,39 @@ public final class PayloadTypes {
 			int perLife,
 			int mode, // -1 не выбран, 0 vanilla, 1 bc
 			int protectionSeconds,
+			int protectionMaxSeconds,
 			boolean eliminated,
 			boolean newLifePulse
 	) implements CustomPacketPayload {
 		public static final CustomPacketPayload.Type<SyncPayload> TYPE =
 				new CustomPacketPayload.Type<>(id("sync"));
 		public static final StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, SyncPayload> CODEC =
-				StreamCodec.composite(
-						ByteBufCodecs.VAR_INT, SyncPayload::lives,
-						ByteBufCodecs.VAR_INT, SyncPayload::advCount,
-						ByteBufCodecs.VAR_INT, SyncPayload::progress,
-						ByteBufCodecs.VAR_INT, SyncPayload::perLife,
-						ByteBufCodecs.VAR_INT, SyncPayload::mode,
-						ByteBufCodecs.VAR_INT, SyncPayload::protectionSeconds,
-						ByteBufCodecs.BOOL, SyncPayload::eliminated,
-						ByteBufCodecs.BOOL, SyncPayload::newLifePulse,
-						SyncPayload::new);
+				StreamCodec.of(SyncPayload::encode, SyncPayload::decode);
+
+		private static void encode(net.minecraft.network.RegistryFriendlyByteBuf buf, SyncPayload p) {
+			ByteBufCodecs.VAR_INT.encode(buf, p.lives);
+			ByteBufCodecs.VAR_INT.encode(buf, p.advCount);
+			ByteBufCodecs.VAR_INT.encode(buf, p.progress);
+			ByteBufCodecs.VAR_INT.encode(buf, p.perLife);
+			ByteBufCodecs.VAR_INT.encode(buf, p.mode);
+			ByteBufCodecs.VAR_INT.encode(buf, p.protectionSeconds);
+			ByteBufCodecs.VAR_INT.encode(buf, p.protectionMaxSeconds);
+			ByteBufCodecs.BOOL.encode(buf, p.eliminated);
+			ByteBufCodecs.BOOL.encode(buf, p.newLifePulse);
+		}
+
+		private static SyncPayload decode(net.minecraft.network.RegistryFriendlyByteBuf buf) {
+			return new SyncPayload(
+					ByteBufCodecs.VAR_INT.decode(buf),
+					ByteBufCodecs.VAR_INT.decode(buf),
+					ByteBufCodecs.VAR_INT.decode(buf),
+					ByteBufCodecs.VAR_INT.decode(buf),
+					ByteBufCodecs.VAR_INT.decode(buf),
+					ByteBufCodecs.VAR_INT.decode(buf),
+					ByteBufCodecs.VAR_INT.decode(buf),
+					ByteBufCodecs.BOOL.decode(buf),
+					ByteBufCodecs.BOOL.decode(buf));
+		}
 
 		@Override
 		public CustomPacketPayload.Type<SyncPayload> type() {
@@ -185,7 +202,8 @@ public final class PayloadTypes {
 	}
 
 	/** Событие жизни: 0 = получена, 1 = потеряна, 2 = выбывание, 3 = возврат в игру. */
-	public record LifeEventPayload(int kind, java.util.Optional<String> advancement) implements CustomPacketPayload {
+	public record LifeEventPayload(int kind, java.util.Optional<String> advancement, int amount)
+			implements CustomPacketPayload {
 		public static final CustomPacketPayload.Type<LifeEventPayload> TYPE =
 				new CustomPacketPayload.Type<>(id("life_event"));
 		public static final StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, LifeEventPayload> CODEC =
@@ -194,6 +212,7 @@ public final class PayloadTypes {
 						ByteBufCodecs.stringUtf8(512).map(
 								s -> s.isEmpty() ? java.util.Optional.<String>empty() : java.util.Optional.of(s),
 								o -> o.orElse("")), LifeEventPayload::advancement,
+						ByteBufCodecs.VAR_INT, LifeEventPayload::amount,
 						LifeEventPayload::new);
 
 		@Override

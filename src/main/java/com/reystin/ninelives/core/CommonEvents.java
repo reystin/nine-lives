@@ -6,38 +6,62 @@ import com.reystin.ninelives.bacap.BacapInstaller;
 import com.reystin.ninelives.net.PayloadTypes;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
 /**
  * Хуки в игровые события: смерть, возрождение, вход/выход, урон, тик сервера
- * (кламп здоровья + защита + синхронизация), приём C2S-пакетов.
+ * (кламп здоровья + защита + аура + синхронизация), приём C2S-пакетов.
  */
 public final class CommonEvents {
+	/** Фаза AFTER_RESPAWN строго ПОСЛЕ fabric-data-attachment-api-v1 (DEFAULT_PHASE). */
+	private static final Identifier AFTER_RESPAWN_PHASE =
+			Identifier.fromNamespaceAndPath(NineLives.MOD_ID, "after_respawn");
+
 	/** Операторы, которым уже показывали выбор режима за этот запуск сервера. */
 	private static final Set<UUID> MODE_PROMPTED = new HashSet<>();
 	/** Операторы, которым уже сообщали о невозможности авто-установки BACAP. */
 	private static final Set<UUID> BACAP_NOTIFIED = new HashSet<>();
+	/** Ожидание handshake от вошедших игроков (20 тиков), чтобы не дублировать ванильный чат модовым клиентам. */
+	private static final Map<UUID, Integer> PENDING_VANILLA_PROMPTS = new HashMap<>();
 
 	private CommonEvents() {
+	}
+
+	/** Сбросить кэш показанных промптов режима (после /ninelives mode clear). */
+	public static void clearModePrompts() {
+		MODE_PROMPTED.clear();
 	}
 
 	public static void register() {
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
 			NineLives.setServer(server);
+			MODE_PROMPTED.clear();
+			BACAP_NOTIFIED.clear();
+			PENDING_VANILLA_PROMPTS.clear();
 			BacapInstaller.resetSession();
 		});
-		ServerLifecycleEvents.SERVER_STOPPING.register(server -> NineLives.setServer(null));
+		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+			MODE_PROMPTED.clear();
+			BACAP_NOTIFIED.clear();
+			PENDING_VANILLA_PROMPTS.clear();
+			NineLives.setServer(null);
+		});
 		// После перезагрузки датапаков (например, после установки BACAP) пересчитать прогресс.
 		ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resources, success) -> {
 			if (success) {
@@ -45,7 +69,7 @@ public final class CommonEvents {
 			}
 		});
 
-		// ===== Тик сервера: кламп здоровья, защита, синхронизация =====
+		// ===== Тик сервера: кламп здоровья, защита, аура, синхронизация =====
 		ServerTickEvents.END_SERVER_TICK.register(CommonEvents::onEndTick);
 
 		// ===== Урон =====
@@ -58,20 +82,33 @@ public final class CommonEvents {
 				LivesManager.onDeath(player);
 			}
 		});
-		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> LivesManager.onRespawn(newPlayer));
+		// Гарантируем порядок ПОСЛЕ DEFAULT_PHASE (где fabric-data-attachment-api копирует copyOnDeath).
+		ServerPlayerEvents.AFTER_RESPAWN.addPhaseOrdering(Event.DEFAULT_PHASE, AFTER_RESPAWN_PHASE);
+		ServerPlayerEvents.AFTER_RESPAWN.register(AFTER_RESPAWN_PHASE, (oldPlayer, newPlayer, alive) -> {
+			if (!alive) {
+				LivesManager.onRespawn(newPlayer);
+			} else {
+				HealthEnforcer.enforce(newPlayer);
+				Net.syncTo(newPlayer);
+				ServerMessages.updateTabName(newPlayer);
+			}
+		});
 
-		// ===== Вход игрока =====
+		// ===== Вход и выход игрока =====
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
 			ServerPlayer player = handler.player;
 			LivesManager.onJoin(player);
 			AdvancementCounter.importExisting(player);
-			promptModeIfNotChosen(player);
-			BacapInstaller.ensureInstalled(server, player, BACAP_NOTIFIED);
+			// Даём модовому клиенту до 20 тиков прислать HelloPayload до ванильных чат-промптов.
+			PENDING_VANILLA_PROMPTS.put(player.getUUID(), server.getTickCount() + 20);
 		});
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
+				PENDING_VANILLA_PROMPTS.remove(handler.player.getUUID()));
 
 		// ===== C2S пакеты от клиентов с модом =====
 		ServerPlayNetworking.registerGlobalReceiver(PayloadTypes.HelloPayload.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();
+			PENDING_VANILLA_PROMPTS.remove(player.getUUID());
 			player.setAttached(Attachments.MODDED_CLIENT, Boolean.TRUE);
 			Net.syncTo(player);
 			promptModeIfNotChosen(player);
@@ -81,9 +118,9 @@ public final class CommonEvents {
 				handleOpenScreen(context.player()));
 		ServerPlayNetworking.registerGlobalReceiver(PayloadTypes.GivePayload.TYPE, (payload, context) -> {
 			ServerPlayer from = context.player();
-			ServerPlayer to = LivesManager.byUuid(payload.target());
+			ServerPlayer to = LivesManager.byUuid(NineLives.serverOf(from), payload.target());
 			if (to == null) {
-				ServerMessages.chat(from, "ninelives.msg.give_nothing");
+				ServerMessages.chat(from, "ninelives.msg.player_offline");
 				return;
 			}
 			// transfer сам обновляет экраны обоих игроков.
@@ -96,7 +133,7 @@ public final class CommonEvents {
 				Mode mode = payload.mode() == 1 ? Mode.BACAP : Mode.VANILLA;
 				// setMode синхронизирует клиентов; для BACAP сразу запускается авто-установка.
 				ModeManager.setMode(server, mode);
-				ServerMessages.broadcast("ninelives.msg.mode_selected", mode.translationKey());
+				ServerMessages.broadcast("ninelives.msg.mode_selected", ServerMessages.tr(mode.translationKey()));
 			}
 		});
 	}
@@ -117,22 +154,43 @@ public final class CommonEvents {
 
 	private static void onEndTick(MinecraftServer server) {
 		int tick = server.getTickCount();
+		long worldTick = LivesManager.worldTick(server);
+
+		// Ванильные клиенты не присылают HelloPayload — после 20 тиков показываем им чат-промпты.
+		if (!PENDING_VANILLA_PROMPTS.isEmpty()) {
+			Iterator<Map.Entry<UUID, Integer>> it = PENDING_VANILLA_PROMPTS.entrySet().iterator();
+			while (it.hasNext()) {
+				Map.Entry<UUID, Integer> entry = it.next();
+				if (tick >= entry.getValue()) {
+					it.remove();
+					ServerPlayer p = server.getPlayerList().getPlayer(entry.getKey());
+					if (p != null && !isModded(p)) {
+						promptModeIfNotChosen(p);
+						BacapInstaller.ensureInstalled(server, p, BACAP_NOTIFIED);
+					}
+				}
+			}
+		}
+
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			// Жёсткий максимум здоровья.
 			HealthEnforcer.enforce(player);
 
-			// Защита после возрождения: обратный отсчёт.
+			// Защита после возрождения: обратный отсчёт + 3D-аура.
 			PlayerData data = player.getAttached(Attachments.PLAYER_DATA);
 			if (data != null && data.protectionUntil() > 0) {
-				long remainingTicks = data.protectionUntil() - tick;
-				if (remainingTicks <= 0) {
+				long remainingTicks = data.protectionUntil() - worldTick;
+				if (data.eliminated() || remainingTicks <= 0) {
 					LivesManager.endProtection(player, false);
-				} else if (tick % 20 == 0) {
-					int seconds = (int) ((remainingTicks + 19) / 20);
-					if (isModded(player)) {
-						Net.syncTo(player);
-					} else {
-						ServerMessages.actionbar(player, "ninelives.hud.protection", seconds);
+				} else {
+					WorldEffects.tickProtectionAura(player, tick);
+					if (tick % 20 == 0) {
+						int seconds = (int) ((remainingTicks + 19) / 20);
+						if (isModded(player)) {
+							Net.syncTo(player);
+						} else {
+							ServerMessages.actionbar(player, "ninelives.hud.protection", seconds);
+						}
 					}
 				}
 			}
@@ -160,9 +218,12 @@ public final class CommonEvents {
 		return true;
 	}
 
-	/** Защита снимается досрочно, если защищённый игрок сам атакует. */
+	/** Защита снимается досрочно, если защищённый игрок сам атакует другую сущность. */
 	private static void afterDamage(net.minecraft.world.entity.LivingEntity entity, DamageSource source, float amount, float absorbed, boolean blocked) {
-		if (source.getEntity() instanceof ServerPlayer attacker && LivesManager.isProtected(attacker)) {
+		if (source.getEntity() instanceof ServerPlayer attacker
+				&& entity != attacker
+				&& (amount > 0.0F || blocked)
+				&& LivesManager.isProtected(attacker)) {
 			LivesManager.endProtection(attacker, true);
 		}
 	}

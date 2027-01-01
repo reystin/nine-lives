@@ -10,9 +10,7 @@ import com.reystin.ninelives.core.LivesManager;
 import com.reystin.ninelives.core.Mode;
 import com.reystin.ninelives.core.ModeManager;
 import com.reystin.ninelives.core.PlayerData;
-import com.reystin.ninelives.core.ScreenData;
 import com.reystin.ninelives.core.ServerMessages;
-import com.reystin.ninelives.core.Net;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.EntityArgument;
@@ -97,7 +95,7 @@ public final class NinelivesCommand {
 
 	private static int showInfo(CommandSourceStack source, ServerPlayer target) {
 		PlayerData data = LivesManager.data(target);
-		int perLife = ModeManager.effectiveMode(source.getServer()).advancementsPerLife(NineLives.config());
+		int perLife = Math.max(1, ModeManager.effectiveMode(source.getServer()).advancementsPerLife(NineLives.config()));
 		int periodic = ModeManager.currentPeriodic(target);
 		source.sendSuccess(() -> ServerMessages.tr("ninelives.cmd.info.header"), false);
 		source.sendSuccess(() -> ServerMessages.tr("ninelives.cmd.info.lives", data.lives()), false);
@@ -108,6 +106,10 @@ public final class NinelivesCommand {
 				: "ninelives.screen.mode_unset";
 		source.sendSuccess(() -> ServerMessages.tr("ninelives.cmd.info.mode",
 				Component.translatableWithFallback(modeKey, com.reystin.ninelives.config.L10n.fallback(modeKey))), false);
+		int prot = ServerMessages.buildSync(target).protectionSeconds();
+		if (prot > 0) {
+			source.sendSuccess(() -> ServerMessages.tr("ninelives.cmd.info.protection", prot), false);
+		}
 		if (data.eliminated()) {
 			source.sendSuccess(() -> ServerMessages.tr("ninelives.cmd.info.eliminated"), false);
 		}
@@ -129,9 +131,6 @@ public final class NinelivesCommand {
 		}
 		ServerPlayer to = EntityArgument.getPlayer(ctx, "player");
 		int transferred = LivesManager.transfer(from, to, amount);
-		if (transferred > 0) {
-			Net.sendIfModded(from, ScreenData.build(from));
-		}
 		return transferred > 0 ? 1 : 0;
 	}
 

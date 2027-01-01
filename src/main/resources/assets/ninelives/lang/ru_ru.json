@@ -104,7 +104,7 @@
 	"ninelives.screen.nearest": "Ближайшие к завершению",
 	"ninelives.screen.detail_progress": "Прогресс: %s%%",
 	"ninelives.screen.detail_status": "Статус: %s",
-	"ninelives.screen.hint": "Колесо мыши — прокрутка, клик по достижению — описание",
+	"ninelives.screen.hint": "Колесо — прокрутка · клик — описание",
 	"ninelives.screen.no_advancements": "Нет доступных достижений",
 	"ninelives.screen.bacap_missing": "Датапак BACAP не установлен",
 	"ninelives.cmd.info.give_hint": "Передать жизнь: %s",
@@ -116,5 +116,16 @@
 	"ninelives.bacap.fail_invalid_zip": "Скачанный файл не является корректным датапаком. Установите вручную: %s",
 	"ninelives.screen.waiting": "Ожидание данных…",
 	"ninelives.screen.super_list": "Супер-челленджи",
-	"ninelives.screen.give_available": "Можно передать до %s"
+	"ninelives.screen.give_available": "Можно передать до %s",
+	"ninelives.msg.player_offline": "Игрок уже не в сети.",
+	"ninelives.toast.life_gained_multi": "+%s Жизней",
+	"ninelives.toast.transfer_from_multi": "+%s Жизней от %s",
+	"ninelives.toast.transfer_to_multi": "Отправлено %s жизней игроку %s",
+	"ninelives.screen.revive": "Оживить",
+	"ninelives.screen.revive_to": "Оживить игрока %s",
+	"ninelives.screen.settings_tooltip": "Настройки Nine Lives",
+	"ninelives.config.on": "ВКЛ",
+	"ninelives.config.off": "ВЫКЛ",
+	"ninelives.observer.banner": "Вы наблюдатель · Вернуться: /ninelives give %s",
+	"ninelives.bacap.manual_short": "Modrinth"
 }

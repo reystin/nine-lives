@@ -72,8 +72,8 @@ public final class ServerMessages {
 		return Component.literal("♥")
 				.withStyle(ChatFormatting.RED)
 				.append(Component.literal(String.valueOf(lives)).withStyle(livesColor))
-				.append(Component.literal(" · ★").withStyle(ChatFormatting.DARK_GRAY))
-				.append(Component.literal(String.valueOf(adv)).withStyle(advColor))
+				.append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY))
+				.append(Component.literal("★" + adv).withStyle(advColor))
 				.append(Component.literal(" ").withStyle(ChatFormatting.WHITE))
 				.append(player.getName());
 	}
@@ -114,9 +114,11 @@ public final class ServerMessages {
 
 	/** Обновить имя в Tab у всех, кто видит игрока (включая его самого). */
 	public static void updateTabName(ServerPlayer player) {
+		var server = NineLives.serverOf(player);
+		if (server == null) return;
 		var packet = new ClientboundPlayerInfoUpdatePacket(
 				ClientboundPlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME, player);
-		for (ServerPlayer other : playerList()) {
+		for (ServerPlayer other : server.getPlayerList().getPlayers()) {
 			other.connection.send(packet);
 		}
 	}
@@ -129,16 +131,19 @@ public final class ServerMessages {
 	public static PayloadTypes.SyncPayload buildSync(ServerPlayer player) {
 		PlayerData data = player.getAttached(Attachments.PLAYER_DATA);
 		if (data == null) data = PlayerData.DEFAULT;
+		var server = NineLives.serverOf(player);
 		int mode = ModeManager.modeId(player);
-		int perLife = Math.max(1, ModeManager.effectiveMode(NineLives.serverOf(player))
+		int perLife = Math.max(1, ModeManager.effectiveMode(server)
 				.advancementsPerLife(NineLives.config()));
 		// periodic — счётчик за всё время; клиенту нужен прогресс текущего цикла.
 		int progress = ModeManager.currentPeriodic(player) % perLife;
-		long protectionTicks = Math.max(0L, data.protectionUntil() - NineLives.serverOf(player).getTickCount());
-		int protection = (int) ((protectionTicks + 19L) / 20L);
+		int maxProtection = Math.max(0, NineLives.config().protectionSeconds);
+		long protectionTicks = data.eliminated() ? 0L
+				: Math.max(0L, data.protectionUntil() - LivesManager.worldTick(server));
+		int protection = Math.min(maxProtection, (int) ((protectionTicks + 19L) / 20L));
 		return new PayloadTypes.SyncPayload(
 				data.lives(), data.counted().size(),
 				progress, perLife,
-				mode, protection, data.eliminated(), data.newLifePulse());
+				mode, protection, maxProtection, data.eliminated(), data.newLifePulse());
 	}
 }

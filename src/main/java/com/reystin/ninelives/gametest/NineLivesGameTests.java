@@ -491,4 +491,155 @@ public class NineLivesGameTests {
 		}
 		helper.succeed();
 	}
+
+	// ===== 8. Исправления 1.1.0 =====
+
+	/** Завышенный protectionUntil (например, после рестарта мира или старого сейва) клампится при входе. */
+	@GameTest
+	public void protectionClampsOverflowOnJoin(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		long overflow = helper.getLevel().getServer().overworld().getLevelData().getGameTime() + 100_000L;
+		p.setAttached(Attachments.PLAYER_DATA, new PlayerData(5, Set.of(), 0, 0, false, overflow, false));
+		LivesManager.onJoin(p);
+		int maxSeconds = NineLives.config().protectionSeconds;
+		int shown = ServerMessages.buildSync(p).protectionSeconds();
+		isTrue(helper, shown <= maxSeconds,
+				"protection seconds must be clamped to <= " + maxSeconds + ", got " + shown);
+		helper.succeed();
+	}
+
+	/** Самоповреждение защищённого игрока не снимает защиту после возрождения. */
+	@GameTest
+	public void selfDamageDoesNotEndProtection(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		LivesManager.onRespawn(p);
+		isTrue(helper, LivesManager.isProtected(p), "protection granted");
+		net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DAMAGE.invoker()
+				.afterDamage(p, p.level().damageSources().playerAttack(p), 1.0F, 0.0F, false);
+		isTrue(helper, LivesManager.isProtected(p), "self-damage must not end protection");
+		helper.succeed();
+	}
+
+	/** Респавн при 0 жизнях переводит в спектатор без 15-секундной защиты. */
+	@GameTest(maxTicks = 400)
+	public void eliminatedRespawnHasNoProtection(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		LivesManager.setLives(p, 1, false);
+		whenLoaded(helper, p)
+				.thenExecute(() -> {
+					p.hurtServer(p.level(), fatal(p), 1000.0F);
+					isTrue(helper, p.isDeadOrDying(), "player must die");
+				})
+				.thenExecute(() -> {
+					ServerPlayer r = respawn(p);
+					eq(helper, 0, LivesManager.lives(r), "zero lives");
+					isTrue(helper, r.isSpectator(), "eliminated player is spectator");
+					isFalse(helper, LivesManager.isProtected(r), "eliminated spectator must not have protection");
+					eq(helper, 0L, LivesManager.data(r).protectionUntil(), "protectionUntil must be 0");
+				})
+				.thenSucceed();
+	}
+
+	/** Битый ID в hardAdvancements конфига не крашит сборку списка достижений. */
+	@GameTest
+	public void invalidHardAdvancementIdDoesNotCrash(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		var hard = NineLives.config().hardAdvancements;
+		hard.add("not a valid:::id!!!");
+		try {
+			var entries = AdvancementCounter.hardListFor(p);
+			isTrue(helper, !entries.isEmpty(), "hard list built safely");
+		} finally {
+			hard.remove("not a valid:::id!!!");
+		}
+		helper.succeed();
+	}
+
+	/** В режиме BACAP супер-челленджи отдают реальный % прогресса (не 0% до полного выполнения). */
+	@GameTest
+	public void bacapSuperChallengeReportsPartialProgress(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		MinecraftServer server = helper.getLevel().getServer();
+		WorldState state = ModeManager.WorldStateHolder.get(server);
+		String oldMode = state.mode;
+		var superList = NineLives.config().superChallenges;
+		String multiId = "minecraft:nether/explore_nether";
+		AdvancementHolder h = holder(helper, multiId);
+		superList.add(multiId);
+		state.setMode("bc");
+		try {
+			// Выдаём 2 из 5 биомов Незера — прогресс 40%.
+			var it = h.value().criteria().keySet().iterator();
+			p.getAdvancements().award(h, it.next());
+			p.getAdvancements().award(h, it.next());
+			var list = AdvancementCounter.hardListFor(p);
+			var found = list.stream().filter(e -> multiId.equals(e.id())).findFirst().orElse(null);
+			isTrue(helper, found != null, "super challenge present in hardListFor");
+			isTrue(helper, found.percent() > 0 && found.percent() < 100,
+					"expected partial percent > 0, got " + found.percent());
+		} finally {
+			state.setMode(oldMode);
+			superList.remove(multiId);
+		}
+		helper.succeed();
+	}
+
+	/** /ninelives info не падает делением на ноль, если в конфиге advancementsPerLifeVanilla == 0. */
+	@GameTest
+	public void infoCommandSurvivesZeroAdvancementsPerLife(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		int saved = NineLives.config().advancementsPerLifeVanilla;
+		NineLives.config().advancementsPerLifeVanilla = 0;
+		try {
+			int res = helper.getLevel().getServer().getCommands().getDispatcher()
+					.execute("ninelives info", p.createCommandSourceStack());
+			eq(helper, 1, res, "ninelives info must succeed even with 0 in config");
+		} catch (Exception e) {
+			helper.fail("ninelives info threw exception: " + e);
+		} finally {
+			NineLives.config().advancementsPerLifeVanilla = saved;
+		}
+		helper.succeed();
+	}
+
+	/** NLConfig.sanitize() исправляет нули/отрицательные числа и null-списки. */
+	@GameTest
+	public void configSanitizeRestoresValidDefaults(GameTestHelper helper) {
+		com.reystin.ninelives.config.NLConfig cfg = new com.reystin.ninelives.config.NLConfig();
+		cfg.startingLives = 0;
+		cfg.advancementsPerLifeVanilla = -5;
+		cfg.advancementsPerLifeBacap = 0;
+		cfg.protectionSeconds = -10;
+		cfg.hardAdvancements = null;
+		cfg.allowedDomains = null;
+		cfg.defaultMode = "";
+		cfg.sanitize();
+		isTrue(helper, cfg.startingLives >= 1, "startingLives sanitized");
+		isTrue(helper, cfg.advancementsPerLifeVanilla >= 1, "advancementsPerLifeVanilla sanitized");
+		isTrue(helper, cfg.advancementsPerLifeBacap >= 1, "advancementsPerLifeBacap sanitized");
+		isTrue(helper, cfg.protectionSeconds >= 0, "protectionSeconds sanitized");
+		isTrue(helper, cfg.hardAdvancements != null && !cfg.hardAdvancements.isEmpty(), "hardAdvancements sanitized");
+		isTrue(helper, cfg.allowedDomains != null && !cfg.allowedDomains.isEmpty(), "allowedDomains sanitized");
+		isTrue(helper, cfg.defaultMode != null && !cfg.defaultMode.isBlank(), "defaultMode sanitized");
+		helper.succeed();
+	}
+
+	/** Передача жизни выбывшему ставит newLifePulse, снимает eliminated и возвращает в SURVIVAL. */
+	@GameTest
+	public void reviveTransferSetsPulseAndSurvival(GameTestHelper helper) {
+		ServerPlayer giver = player(helper);
+		ServerPlayer target = player(helper);
+		LivesManager.setLives(giver, 5, false);
+		LivesManager.setLives(target, 0, false);
+		LivesManager.eliminate(target);
+		eq(helper, GameType.SPECTATOR, target.gameMode.getGameModeForPlayer(), "target starts eliminated in spectator");
+		isTrue(helper, LivesManager.data(target).eliminated(), "eliminated flag set");
+		int sent = LivesManager.transfer(giver, target, 2);
+		eq(helper, 2, sent, "two lives transferred");
+		eq(helper, 2, LivesManager.lives(target), "target received 2 lives");
+		eq(helper, GameType.SURVIVAL, target.gameMode.getGameModeForPlayer(), "target returned to survival");
+		isFalse(helper, LivesManager.data(target).eliminated(), "eliminated flag cleared");
+		isTrue(helper, LivesManager.data(target).newLifePulse(), "newLifePulse set on receiver");
+		helper.succeed();
+	}
 }

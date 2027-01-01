@@ -1,6 +1,5 @@
 package com.reystin.ninelives.command;
 
-import com.reystin.ninelives.core.Mode;
 import com.reystin.ninelives.core.ServerMessages;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;

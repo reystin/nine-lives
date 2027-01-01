@@ -67,6 +67,7 @@ public class NLConfig {
 			if (Files.exists(path)) {
 				NLConfig cfg = GSON.fromJson(Files.readString(path), NLConfig.class);
 				if (cfg != null) {
+					cfg.sanitize();
 					NineLives.LOGGER.info("[Nine Lives] config loaded from {}", path);
 					return cfg;
 				}
@@ -75,8 +76,27 @@ public class NLConfig {
 			NineLives.LOGGER.error("[Nine Lives] failed to read config, using defaults", e);
 		}
 		NLConfig cfg = new NLConfig();
+		cfg.sanitize();
 		cfg.save();
 		return cfg;
+	}
+
+	/** Защита от битых/пустых полей после ручного редактирования ninelives.json. */
+	public void sanitize() {
+		NLConfig defaults = new NLConfig();
+		if (startingLives < 1) startingLives = defaults.startingLives;
+		if (advancementsPerLifeVanilla < 1) advancementsPerLifeVanilla = defaults.advancementsPerLifeVanilla;
+		if (advancementsPerLifeBacap < 1) advancementsPerLifeBacap = defaults.advancementsPerLifeBacap;
+		if (protectionSeconds < 0) protectionSeconds = defaults.protectionSeconds;
+		if (defaultMode == null || defaultMode.isBlank()) defaultMode = defaults.defaultMode;
+		if (chatLanguage == null || chatLanguage.isBlank()) chatLanguage = defaults.chatLanguage;
+		if (hardAdvancements == null) hardAdvancements = defaults.hardAdvancements;
+		if (bacapSuperRoots == null) bacapSuperRoots = defaults.bacapSuperRoots;
+		if (superChallenges == null) superChallenges = defaults.superChallenges;
+		if (bacapNamespaces == null || bacapNamespaces.isEmpty()) bacapNamespaces = defaults.bacapNamespaces;
+		if (bacapProject == null || bacapProject.isBlank()) bacapProject = defaults.bacapProject;
+		if (allowedDomains == null || allowedDomains.isEmpty()) allowedDomains = defaults.allowedDomains;
+		if (bacapManualUrl == null || bacapManualUrl.isBlank()) bacapManualUrl = defaults.bacapManualUrl;
 	}
 
 	public void save() {
