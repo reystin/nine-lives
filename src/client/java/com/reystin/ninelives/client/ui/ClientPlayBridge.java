@@ -7,7 +7,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import java.util.UUID;
 
 /**
- * Мостик для отправки C2S-команд с экранов.
+ * Мостик для отправки C2S-команд с клиентских экранов.
  */
 public final class ClientPlayBridge {
 	private ClientPlayBridge() {
@@ -15,7 +15,20 @@ public final class ClientPlayBridge {
 
 	/** Передать жизни с экрана. */
 	public static void give(UUID target, int amount) {
+		if (!ClientPlayNetworking.canSend(PayloadTypes.GivePayload.TYPE)) return;
 		ClientPlayNetworking.send(new PayloadTypes.GivePayload(target, amount));
-		ClientNet.requestScreenData(); // обновить данные после передачи
+		ClientNet.requestScreenData();
+	}
+
+	/** Выбрать активный бейдж для Tab ("" = скрыть). */
+	public static void selectBadge(String badgeId) {
+		if (!ClientPlayNetworking.canSend(PayloadTypes.SelectBadgePayload.TYPE)) return;
+		ClientPlayNetworking.send(new PayloadTypes.SelectBadgePayload(badgeId == null ? "" : badgeId));
+	}
+
+	/** Отправить выбор при 100%: 0 = простой режим (отключить мод), 1 = Мастер пол-сердца. */
+	public static void chooseCompletion(int choice) {
+		if (!ClientPlayNetworking.canSend(PayloadTypes.CompletionChoicePayload.TYPE)) return;
+		ClientPlayNetworking.send(new PayloadTypes.CompletionChoicePayload(choice));
 	}
 }

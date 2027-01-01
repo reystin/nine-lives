@@ -13,19 +13,18 @@ import java.util.Locale;
 
 /**
  * Экран настроек полной версии в фирменном бордово-золотом стиле Nine Lives:
- * HUD, анимации, частицы, звуки, масштаб интерфейса.
+ * HUD, анимации, частицы, цветная виньетка, звуки, масштаб интерфейса.
  * Открывается через кнопку ⚙ в заголовке LivesScreen или через Mod Menu.
  */
 public class ConfigScreen extends Screen {
 	private static final int PANEL_W = 264;
-	private static final int PANEL_H = 204;
+	private static final int PANEL_H = 228;
 	private static final int ROW_H = 22;
 
 	private final Screen parent;
 	private float scaleValue;
 	private boolean draggingSlider;
 
-	// Координаты интерактивных элементов последнего кадра.
 	private int panelX;
 	private int panelY;
 	private int sliderX;
@@ -70,16 +69,18 @@ public class ConfigScreen extends Screen {
 		graphics.fill(panelX + 12, panelY + 28, panelX + PANEL_W - 12, panelY + 29, 0x33D9A441);
 
 		int y = panelY + 36;
-		drawToggleRow(graphics, 0, y, Component.translatable("ninelives.config.hud"), config.hudEnabled, mouseX, mouseY);
+		drawToggleRow(graphics, y, Component.translatable("ninelives.config.hud"), config.hudEnabled, mouseX, mouseY);
 		y += ROW_H + 3;
-		drawToggleRow(graphics, 1, y, Component.translatable("ninelives.config.animations"), config.animations, mouseX, mouseY);
+		drawToggleRow(graphics, y, Component.translatable("ninelives.config.animations"), config.animations, mouseX, mouseY);
 		y += ROW_H + 3;
-		drawToggleRow(graphics, 2, y, Component.translatable("ninelives.config.particles"), config.particles, mouseX, mouseY);
+		drawToggleRow(graphics, y, Component.translatable("ninelives.config.particles"), config.particles, mouseX, mouseY);
 		y += ROW_H + 3;
-		drawToggleRow(graphics, 3, y, Component.translatable("ninelives.config.sounds"), config.sounds, mouseX, mouseY);
+		drawToggleRow(graphics, y, Component.translatable("ninelives.config.vignette"), config.colorVignette, mouseX, mouseY);
+		y += ROW_H + 3;
+		drawToggleRow(graphics, y, Component.translatable("ninelives.config.sounds"), config.sounds, mouseX, mouseY);
 		y += ROW_H + 8;
 
-		// Слайдер масштаба интерфейса (значение видно сразу, до первого клика).
+		// Слайдер масштаба интерфейса.
 		Component scaleLabel = Component.translatable("ninelives.config.scale")
 				.append(Component.literal(": " + String.format(Locale.ROOT, "%.2f×", scaleValue)));
 		graphics.text(this.font, scaleLabel, panelX + 16, y, 0xFFE4DADE, true);
@@ -104,14 +105,14 @@ public class ConfigScreen extends Screen {
 		// Кнопка «Готово».
 		this.doneW = 112;
 		this.doneX = panelX + (PANEL_W - doneW) / 2;
-		this.doneY = panelY + PANEL_H - 30;
+		this.doneY = panelY + PANEL_H - 29;
 		boolean doneHover = inside(mouseX, mouseY, doneX, doneY, doneW, 20);
 		Textures.button(graphics, doneHover, doneX, doneY, doneW, 20);
 		graphics.centeredText(this.font, CommonComponents.GUI_DONE, doneX + doneW / 2, doneY + 6,
 				doneHover ? 0xFFFFFFFF : 0xFFE0D6DA);
 	}
 
-	private void drawToggleRow(GuiGraphicsExtractor graphics, int index, int y, Component label,
+	private void drawToggleRow(GuiGraphicsExtractor graphics, int y, Component label,
 			boolean value, int mouseX, int mouseY) {
 		int x = panelX + 14;
 		int w = PANEL_W - 28;
@@ -133,7 +134,6 @@ public class ConfigScreen extends Screen {
 
 	private void updateScaleFromMouse(double mouseX) {
 		float norm = (float) Mth.clamp((mouseX - sliderX) / Math.max(1.0, sliderW), 0.0, 1.0);
-		// Шаг 0.05 для удобного выбора ровных значений (1.00, 1.25 и т.д.).
 		float raw = 0.5f + norm * 1.5f;
 		this.scaleValue = Mth.clamp(Math.round(raw * 20f) / 20f, 0.5f, 2.0f);
 		NLClientConfig.get().uiScale = this.scaleValue;
@@ -149,18 +149,19 @@ public class ConfigScreen extends Screen {
 			return true;
 		}
 
-		// Переключатели (4 строки).
+		// Переключатели (5 строк).
 		NLClientConfig config = NLClientConfig.get();
 		int x = panelX + 14;
 		int w = PANEL_W - 28;
 		int y = panelY + 36;
-		for (int i = 0; i < 4; i++) {
+		for (int i = 0; i < 5; i++) {
 			if (inside(mx, my, x, y, w, ROW_H)) {
 				switch (i) {
 					case 0 -> config.hudEnabled = !config.hudEnabled;
 					case 1 -> config.animations = !config.animations;
 					case 2 -> config.particles = !config.particles;
-					case 3 -> config.sounds = !config.sounds;
+					case 3 -> config.colorVignette = !config.colorVignette;
+					case 4 -> config.sounds = !config.sounds;
 				}
 				return true;
 			}

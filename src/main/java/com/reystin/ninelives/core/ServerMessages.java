@@ -57,25 +57,53 @@ public final class ServerMessages {
 	public static Component tabName(ServerPlayer player) {
 		PlayerData data = player.getAttached(Attachments.PLAYER_DATA);
 		if (data == null) return player.getName();
+		CompletionState state = data.completion();
+		// Полное отключение мода (OPTED_OUT): абсолютно чистое ванильное имя в Tab.
+		if (state == CompletionState.OPTED_OUT) {
+			return player.getName();
+		}
+
 		int lives = data.lives();
 		int adv = data.counted().size();
+		Badge badge = Badge.byId(data.activeBadge());
 
 		boolean spectator = data.eliminated() || player.isSpectator();
+		MutableComponent out;
 		if (spectator) {
-			return Component.literal("♥" + lives + " · ★").withStyle(ChatFormatting.DARK_GRAY)
+			out = Component.empty()
+					.append(Component.literal("♥" + lives + " · ★").withStyle(ChatFormatting.DARK_GRAY))
 					.append(Component.literal(String.valueOf(adv)).withStyle(ChatFormatting.GRAY))
-					.append(Component.literal(" ").withStyle(ChatFormatting.RESET))
+					.append(Component.literal(" "))
 					.append(player.getName().copy().withStyle(ChatFormatting.GRAY));
+		} else if (state == CompletionState.MASTER_HALF_HEART) {
+			out = Component.empty()
+					.append(Component.literal("♥∞").withStyle(ChatFormatting.GOLD))
+					.append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY))
+					.append(Component.literal("★" + adv).withStyle(ChatFormatting.GOLD))
+					.append(Component.literal(" "))
+					.append(player.getName().copy().withStyle(ChatFormatting.WHITE));
+		} else {
+			ChatFormatting livesColor = lives <= 2 ? ChatFormatting.RED : lives >= 15 ? ChatFormatting.GOLD : ChatFormatting.WHITE;
+			ChatFormatting advColor = adv >= 30 ? ChatFormatting.GOLD : ChatFormatting.YELLOW;
+			out = Component.empty()
+					.append(Component.literal("♥").withStyle(ChatFormatting.RED))
+					.append(Component.literal(String.valueOf(lives)).withStyle(livesColor))
+					.append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY))
+					.append(Component.literal("★" + adv).withStyle(advColor))
+					.append(Component.literal(" "))
+					.append(player.getName().copy().withStyle(ChatFormatting.WHITE));
 		}
-		ChatFormatting livesColor = lives <= 2 ? ChatFormatting.RED : lives >= 15 ? ChatFormatting.GOLD : ChatFormatting.WHITE;
-		ChatFormatting advColor = adv >= 30 ? ChatFormatting.GOLD : ChatFormatting.YELLOW;
-		return Component.empty()
-				.append(Component.literal("♥").withStyle(ChatFormatting.RED))
-				.append(Component.literal(String.valueOf(lives)).withStyle(livesColor))
-				.append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY))
-				.append(Component.literal("★" + adv).withStyle(advColor))
-				.append(Component.literal(" "))
-				.append(player.getName().copy().withStyle(ChatFormatting.WHITE));
+		if (badge != null) {
+			// Для ванильных клиентов показываем аккуратный глиф; на клиенте с модом
+			// слева от иконки пинга дополнительно рисуется анимированный 9×9 пиксельный бейдж.
+			if (!Net.isModded(player)) {
+				out.append(Component.literal(" " + badge.vanillaGlyph).withStyle(badge.vanillaColor));
+			} else {
+				// Резервируем компактное место под анимированный спрайт 9×9 слева от пинга.
+				out.append(Component.literal("   "));
+			}
+		}
+		return out;
 	}
 
 	/** Звук только для ванильных клиентов: полная версия проигрывает его сама. */
@@ -135,15 +163,22 @@ public final class ServerMessages {
 		int mode = ModeManager.modeId(player);
 		int perLife = Math.max(1, ModeManager.effectiveMode(server)
 				.advancementsPerLife(NineLives.config()));
-		// periodic — счётчик за всё время; клиенту нужен прогресс текущего цикла.
 		int progress = ModeManager.currentPeriodic(player) % perLife;
 		int maxProtection = Math.max(0, NineLives.config().protectionSeconds);
-		long protectionTicks = data.eliminated() ? 0L
-				: Math.max(0L, data.protectionUntil() - LivesManager.worldTick(server));
+		long worldTick = LivesManager.worldTick(server);
+		long protectionTicks = data.eliminated() || data.completion() == CompletionState.OPTED_OUT ? 0L
+				: Math.max(0L, data.protectionUntil() - worldTick);
 		int protection = Math.min(maxProtection, (int) ((protectionTicks + 19L) / 20L));
+		var mp = com.reystin.ninelives.advancement.NineLivesAdvancements.modeProgress(player);
+		long aegisTicks = data.completion() == CompletionState.MASTER_HALF_HEART
+				? Math.max(0L, data.aegisReadyAt() - worldTick) : 0L;
+		int aegisCooldown = (int) ((aegisTicks + 19L) / 20L);
 		return new PayloadTypes.SyncPayload(
 				data.lives(), data.counted().size(),
 				progress, perLife,
-				mode, protection, maxProtection, data.eliminated(), data.newLifePulse());
+				mode, protection, maxProtection, data.eliminated(), data.newLifePulse(),
+				mp.done(), mp.total(),
+				data.completion().wireId, data.fullHeartUnlocked(), aegisCooldown,
+				data.activeBadge(), java.util.List.copyOf(data.unlockedBadges()));
 	}
 }

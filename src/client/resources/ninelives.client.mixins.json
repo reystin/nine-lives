@@ -3,7 +3,10 @@
 	"package": "com.reystin.ninelives.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"AbstractContainerScreenAccessor"
+		"AbstractContainerScreenAccessor",
+		"PlayerTabOverlayMixin",
+		"AdvancementsScreenMixin",
+		"AdvancementTabMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

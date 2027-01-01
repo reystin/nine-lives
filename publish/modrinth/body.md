@@ -2,66 +2,68 @@
 
 # Nine Lives
 
-**Everyone has exactly one heart. Lives are earned with advancements, spent on death, and can be given to friends.**
+**Everyone starts with half a heart. Lives are earned with advancements, spent on death, and can be given to friends.**
 
-Nine Lives is a Fabric mod for **Minecraft 26.3** that turns the game into a shared
-hardcore run. Max health is locked at one heart for every player, while absorption,
-golden apples and totems still work like vanilla. Advancing earns extra lives; dying
-spends one; at zero lives you become a spectator until someone transfers a life to you.
+Nine Lives is a Fabric mod for **Minecraft 26.3** that turns survival into a shared
+hardcore run. Max health is locked at 1 HP (unlocking 1 full heart at 50% of
+advancements), while absorption, golden apples and totems still work like vanilla.
+Advancing earns extra lives; dying spends one; at zero lives you become a spectator
+until someone transfers a life to you.
 
 ## Features
 
-- **1 HP cap** — food, enchants, effects (including Health Boost), attribute
-  modifiers and commands cannot raise max health. Absorption, golden apples and
-  totems keep working like vanilla.
+- **1 HP cap → 1 full heart at 50%** — food, enchants, effects (including Health
+  Boost), attribute modifiers and commands cannot raise max health. Absorption, golden
+  apples and totems work like vanilla; hitting 50% of active mode advancements unlocks
+  1 full heart (`2.0 HP`).
 - **9 starting lives**, no upper limit. A death spends one life; a totem save does not.
 - **15 seconds of respawn protection**, cancelled early if you attack.
 - **0 lives → spectator**, revived only by a life transfer from another player.
 - **Life transfer** with a card UI. The giver always keeps at least one life.
-- **Two advancement modes** with once-only counting and progress import:
+- **Two advancement modes + native Nine Lives tab:**
   - **Vanilla:** +1 life per 10 advancements and +1 for each of 13 curated hard
-    advancements (all effects, all potions, all biomes, all mobs, all cats/wolves/
-    animals, balanced diet, dragon, beacon, armor trims, ...).
-  - **Blaze and Caves:** +1 life per 50 BACAP advancements and +1 per super challenge.
-- **BACAP auto-install** — choosing the BACAP mode downloads the datapack from
-  Modrinth on the server, verifies the SHA-1 from the API response, enables it and
-  reloads without leaving the world. Only allow-listed official domains are used and
-  the datapack is never bundled in the jar.
-- **Vanilla clients can join** with the server-only jar: Tab shows `♥12 · ★45 Name`,
-  3D world particle effects, plus chat, action bar and title feedback.
-- **RU/EN localization**, dark glass burgundy-and-gold interface, styled HUD pill,
-  radial vignettes, animated toasts, in-game settings (`⚙` or Mod Menu), 3D world
+    advancements.
+  - **Blaze and Caves:** +1 life per 50 BACAP advancements and +1 per super challenge
+    with automatic SHA-1 verified download from Modrinth.
+  - **Nine Lives (`ninelives:*`):** 5 progress milestones (20/40/60/80/100%) + 3 feats
+    (*Share the Warmth*, *Second Wind*, *Cheated Death*), counted toward lives without
+    inflating the mode's 100% denominator.
+- **8 animated 9×9 pixel Tab badges** — unlock and equip animated badges in Tab and
+  the Players list via `LivesScreen` or `/ninelives badge`.
+- **100% Completion Choice (per-player):** choose **Simple Mode** (mod turns off
+  completely: 20 HP, zero UI/overlays/rules/bonuses) or **Master Half-Heart** (`∞`
+  lives, pure 1 HP, **Master's Aegis** 60s shield, `+12%` movement & mining speed, and
+  the animated **Master Crown** badge). Switch anytime with `/ninelives mastery`.
+- **Advancements tree & Better Advancements integration:** LMB smoothly pans to any
+  advancement node with a golden highlight ring, gold `♥` markers on hard/super
+  challenges, and a `"Nine Lives"` return button; RMB opens details.
+- **Clean dark-glass RU/EN UI** — compact floating HUD animations above the lives pill,
+  independent **Color vignette** toggle, live advancement search bar, 3D world
   particles and sounds.
+- **Vanilla clients can join** with the server-only jar: Tab lives & badge glyph, 3D
+  particles, chat, action bar and titles.
 
 ## Which file to download?
 
 | Build | File | Where to install |
 |---|---|---|
-| Full (client + server) | `ninelives-1.1.0+mc26.3.jar` | Server **and every player**, or just `mods/` in singleplayer. Includes the full interface. |
-| Server-only | `ninelives-server-1.1.0+mc26.3.jar` | **Server only.** Players can use vanilla clients. |
+| Full (client + server) | `ninelives-1.2.0+mc26.3.jar` | Server **and every player**, or just `mods/` in singleplayer. Includes the full interface. |
+| Server-only | `ninelives-server-1.2.0+mc26.3.jar` | **Server only.** Players can use vanilla clients. |
 
 Requirements: Minecraft **26.3**, Fabric Loader **0.20.1+**, Fabric API, Java **25**.
-Mod Menu is optional for the client settings screen.
-
-> Both builds come from the same source. The server jar excludes client classes,
-> textures and the client mixin config; the full jar works on both sides.
-
-## Advancement modes
-
-The world host picks the mode on first join, or an operator changes it later with
-`/ninelives mode`. Until a mode is chosen, `defaultMode` from the config applies.
-Each advancement counts exactly once, and progress earned before installing the mod is
-imported on first join.
+Mod Menu and Better Advancements are optional.
 
 ## Commands
 
 ```
-/ninelives get|info [player]          status
-/ninelives give <player> [amount]     transfer lives (giver keeps at least 1)
-/ninelives set|add|reset <player> [n] operator
-/ninelives mode <vanilla|bc|clear>    operator
-/ninelives datapack status|install    operator
-/ninelives config reload              operator
+/ninelives get|info [player]              status & mode progress
+/ninelives give <player> [amount]         transfer lives (giver keeps at least 1)
+/ninelives badge <id|none>                equip or hide an unlocked Tab badge
+/ninelives mastery <master|off|active>    switch post-100% mode (OP can pass [player])
+/ninelives set|add|reset <player> [n]     operator
+/ninelives mode <vanilla|bc|clear>        operator
+/ninelives datapack status|install        operator
+/ninelives config reload                  operator
 ```
 
 ## Configuration
@@ -71,14 +73,7 @@ BACAP tab root, respawn protection, default mode, server messages language (en/r
 download allow-list, vanilla fallback on install failure.
 
 Client (full build): `config/ninelives-client.json` — HUD, animations, particles,
-sounds, UI scale.
-
-## AI disclosure
-
-This project is developed **with AI assistance** (Qoder). The author defines the
-design, reviews every change, runs the game tests and verifies in-game behavior.
-Branding and textures are generated procedurally by project scripts, not by an image
-model.
+color vignette, sounds, UI scale.
 
 ## Links
 
@@ -89,26 +84,16 @@ model.
 
 ## По-русски
 
-**У всех игроков ровно одно сердце. Жизни зарабатываются достижениями, тратятся на
-смерть и передаются другим игрокам.**
+**Все игроки начинают с пол-сердца здоровья (на 50% достижений открывается целое
+сердце). Жизни зарабатываются достижениями, тратятся на смерть и передаются друзьям.**
 
-Fabric-мод для **Minecraft 26.3**: максимум здоровья зафиксирован на 1 HP (поглощение,
-золотые яблоки и тотемы работают как в ванили). Старт с 9 жизнями, смерть тратит одну,
-после возрождения — 15 секунд защиты. При нуле жизней игрок становится наблюдателем,
-пока ему не передадут жизнь.
+Fabric-мод для **Minecraft 26.3** с поддержкой ванильных достижений, **Blaze and Caves**
+(автоустановка с Modrinth по SHA-1), **Better Advancements**, собственной вкладкой
+достижений `Nine Lives` (20–100% + 3 особых испытания), 8 анимированными пиксельными
+бейджами в Tab, плавным прыжком к узлу в древе достижений, компактными HUD-анимациями
+вместо угловых тостов, отдельной настройкой цветной виньетки и выбором режима на 100%
+(**Простой режим** — полное отключение мода — или **Мастер пол-сердца** с `∞` жизней,
+Эгидой Мастера и `+12%` скорости и копания).
 
-Два режима достижений:
-
-- **Ванильные** — +1 жизнь за каждые 10 достижений и +1 за каждое из 13 курируемых
-  хард-достижений.
-- **Blaze and Caves** — +1 жизнь за каждые 50 достижений BACAP и +1 за каждый
-  супер-челлендж. Датапак автоматически скачивается с Modrinth на сервере, проверяется
-  по SHA-1 из ответа API и включается без выхода из мира. В jar датапак не входит,
-  разрешены только официальные домены.
-
-Серверная сборка (`ninelives-server`) позволяет играть с ванильным клиентом: жизни
-видны в Tab, чате, action bar и title. Полная сборка добавляет экран жизней, HUD,
-тосты, анимации и настройки через Mod Menu.
-
-Проект разрабатывается с использованием ИИ (Qoder); автор проверяет каждое изменение
-и запускает геймтесты. Лицензия MIT.
+Серверная сборка (`ninelives-server`) позволяет играть с ванильным клиентом без
+установки мода игроками. Лицензия MIT.

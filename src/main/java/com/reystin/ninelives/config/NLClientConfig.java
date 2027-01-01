@@ -17,6 +17,7 @@ public class NLClientConfig {
 	public boolean hudEnabled = true;
 	public boolean animations = true;
 	public boolean particles = true;
+	public boolean colorVignette = true;
 	public boolean sounds = true;
 	/** Масштаб интерфейса мода (1.0 = как ваниль). */
 	public float uiScale = 1.0f;

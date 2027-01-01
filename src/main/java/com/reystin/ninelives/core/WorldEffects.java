@@ -130,4 +130,34 @@ public final class WorldEffects {
 			level.sendParticles(ParticleTypes.END_ROD, x, y + 0.4, z, 1, 0.35, 0.2, 0.35, 0.01);
 		}
 	}
+
+	/** Торжественный золотой салют при вехе 50% (1❤) или переходе в Мастер пол-сердца. */
+	public static void onMilestone(ServerPlayer player) {
+		if (!(player.level() instanceof ServerLevel level)) return;
+		double x = player.getX();
+		double y = player.getY() + 1.0;
+		double z = player.getZ();
+		for (int i = 0; i < 24; i++) {
+			double angle = (Math.PI * 2.0 * i) / 24.0;
+			level.sendParticles(GOLD_DUST, x + Math.cos(angle) * 1.25, y, z + Math.sin(angle) * 1.25,
+					1, 0.05, 0.2, 0.05, 0.02);
+		}
+		level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, x, y + 0.3, z, 32, 0.5, 0.7, 0.5, 0.25);
+		level.sendParticles(ParticleTypes.HEART, x, y + 0.9, z, 6, 0.4, 0.3, 0.4, 0.02);
+	}
+
+	/** Вспышка «Эгиды Мастера» при поглощении удара. */
+	public static void onAegisAbsorb(ServerPlayer player) {
+		if (!(player.level() instanceof ServerLevel level)) return;
+		double x = player.getX();
+		double y = player.getY() + 1.0;
+		double z = player.getZ();
+		for (int i = 0; i < 16; i++) {
+			double angle = (Math.PI * 2.0 * i) / 16.0;
+			level.sendParticles(GOLD_DUST, x + Math.cos(angle) * 0.95, y, z + Math.sin(angle) * 0.95,
+					1, 0.04, 0.1, 0.04, 0.03);
+		}
+		level.sendParticles(ParticleTypes.END_ROD, x, y + 0.2, z, 14, 0.45, 0.45, 0.45, 0.08);
+		level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, x, y + 0.2, z, 12, 0.35, 0.4, 0.35, 0.15);
+	}
 }

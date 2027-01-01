@@ -1,11 +1,17 @@
 package com.reystin.ninelives.command;
 
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.reystin.ninelives.NineLives;
+import com.reystin.ninelives.advancement.NineLivesAdvancements;
 import com.reystin.ninelives.bacap.BacapInstaller;
+import com.reystin.ninelives.core.Badge;
+import com.reystin.ninelives.core.CompletionState;
 import com.reystin.ninelives.core.LivesManager;
 import com.reystin.ninelives.core.Mode;
 import com.reystin.ninelives.core.ModeManager;
@@ -13,21 +19,27 @@ import com.reystin.ninelives.core.PlayerData;
 import com.reystin.ninelives.core.ServerMessages;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-
-import net.minecraft.commands.Commands;
 import net.minecraft.server.permissions.Permissions;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Команды /ninelives:
- * - get|info [игрок]           — статус (чужой — только оператор);
- * - give <игрок> [кол-во]      — передача своих жизней (доступно любому игроку);
- * - set|add|reset <игрок> [n]  — управление (оператор);
- * - mode <vanilla|bc|clear>    — режим достижений (оператор);
- * - datapack status|install    — BACAP (оператор);
- * - config reload              — перечитать конфиг (оператор).
+ * - get|info [игрок]                — статус (чужой — только оператор);
+ * - give <игрок> [кол-во]           — передача своих жизней (доступно любому игроку);
+ * - badge <id|none>                 — выбор активного анимированного бейджа для Tab;
+ * - mastery <master|off|active>     — переключение режима после 100% (или [игрок] для OP);
+ * - set|add|reset <игрок> [n]       — управление (оператор);
+ * - mode <vanilla|bc|clear>         — режим достижений (оператор);
+ * - datapack status|install         — BACAP (оператор);
+ * - config reload                   — перечитать конфиг (оператор).
  */
 public final class NinelivesCommand {
 	private NinelivesCommand() {
@@ -54,6 +66,21 @@ public final class NinelivesCommand {
 							.executes(ctx -> give(ctx, 1))
 							.then(Commands.argument("amount", IntegerArgumentType.integer(1))
 									.executes(ctx -> give(ctx, IntegerArgumentType.getInteger(ctx, "amount"))))));
+
+			root.then(Commands.literal("badge")
+					.then(Commands.argument("id", StringArgumentType.word())
+							.suggests(NinelivesCommand::suggestBadges)
+							.executes(ctx -> setBadge(ctx, StringArgumentType.getString(ctx, "id")))));
+
+			root.then(Commands.literal("mastery")
+					.then(Commands.literal("master").executes(ctx -> setOwnMastery(ctx, CompletionState.MASTER_HALF_HEART)))
+					.then(Commands.literal("off").executes(ctx -> setOwnMastery(ctx, CompletionState.OPTED_OUT)))
+					.then(Commands.literal("active").executes(ctx -> setOwnMastery(ctx, CompletionState.ACTIVE)))
+					.then(Commands.argument("player", EntityArgument.player())
+							.requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_ADMIN))
+							.then(Commands.literal("master").executes(ctx -> setTargetMastery(ctx, CompletionState.MASTER_HALF_HEART)))
+							.then(Commands.literal("off").executes(ctx -> setTargetMastery(ctx, CompletionState.OPTED_OUT)))
+							.then(Commands.literal("active").executes(ctx -> setTargetMastery(ctx, CompletionState.ACTIVE)))));
 
 			root.then(Commands.literal("set")
 					.requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_ADMIN))
@@ -93,14 +120,88 @@ public final class NinelivesCommand {
 
 	// =====================================================================
 
+	private static CompletableFuture<Suggestions> suggestBadges(CommandContext<CommandSourceStack> ctx, SuggestionsBuilder builder) {
+		List<String> options = new ArrayList<>();
+		options.add("none");
+		ServerPlayer player = ctx.getSource().getPlayer();
+		if (player != null) {
+			PlayerData data = LivesManager.data(player);
+			for (Badge badge : Badge.values()) {
+				if (data.unlockedBadges().contains(badge.id)) {
+					options.add(badge.id);
+				}
+			}
+		}
+		return SharedSuggestionProvider.suggest(options, builder);
+	}
+
+	private static int setBadge(CommandContext<CommandSourceStack> ctx, String rawId) {
+		CommandSourceStack source = ctx.getSource();
+		ServerPlayer player = source.getPlayer();
+		if (player == null) {
+			source.sendFailure(ServerMessages.tr("ninelives.cmd.players_only"));
+			return 0;
+		}
+		String id = rawId.trim().toLowerCase(java.util.Locale.ROOT);
+		if (id.equals("none") || id.isEmpty()) {
+			LivesManager.setActiveBadge(player, "");
+			source.sendSuccess(() -> ServerMessages.tr("ninelives.cmd.badge_cleared"), false);
+			return 1;
+		}
+		Badge badge = Badge.byId(id);
+		if (badge == null) {
+			source.sendFailure(ServerMessages.tr("ninelives.cmd.badge_unknown", rawId));
+			return 0;
+		}
+		if (!LivesManager.setActiveBadge(player, badge.id)) {
+			source.sendFailure(ServerMessages.tr("ninelives.cmd.badge_locked", ServerMessages.tr(badge.titleKey())));
+			return 0;
+		}
+		source.sendSuccess(() -> ServerMessages.tr("ninelives.cmd.badge_set", ServerMessages.tr(badge.titleKey())), false);
+		return 1;
+	}
+
+	private static int setOwnMastery(CommandContext<CommandSourceStack> ctx, CompletionState target) {
+		CommandSourceStack source = ctx.getSource();
+		ServerPlayer player = source.getPlayer();
+		if (player == null) {
+			source.sendFailure(ServerMessages.tr("ninelives.cmd.players_only"));
+			return 0;
+		}
+		if (!LivesManager.canSwitchMastery(player) && !ServerMessages.isOperator(player)) {
+			source.sendFailure(ServerMessages.tr("ninelives.cmd.mastery_locked"));
+			return 0;
+		}
+		LivesManager.setCompletionState(player, target);
+		return 1;
+	}
+
+	private static int setTargetMastery(CommandContext<CommandSourceStack> ctx, CompletionState target) throws CommandSyntaxException {
+		ServerPlayer player = EntityArgument.getPlayer(ctx, "player");
+		LivesManager.setCompletionState(player, target);
+		ctx.getSource().sendSuccess(() -> ServerMessages.tr("ninelives.cmd.mastery_set",
+				player.nameAndId().name(), target.id), true);
+		return 1;
+	}
+
 	private static int showInfo(CommandSourceStack source, ServerPlayer target) {
 		PlayerData data = LivesManager.data(target);
 		int perLife = Math.max(1, ModeManager.effectiveMode(source.getServer()).advancementsPerLife(NineLives.config()));
 		int periodic = ModeManager.currentPeriodic(target);
+		var mp = NineLivesAdvancements.modeProgress(target);
 		source.sendSuccess(() -> ServerMessages.tr("ninelives.cmd.info.header"), false);
-		source.sendSuccess(() -> ServerMessages.tr("ninelives.cmd.info.lives", data.lives()), false);
+		if (data.completion() == CompletionState.OPTED_OUT) {
+			source.sendSuccess(() -> ServerMessages.tr("ninelives.cmd.info.mastery_off"), false);
+		} else if (data.completion() == CompletionState.MASTER_HALF_HEART) {
+			source.sendSuccess(() -> ServerMessages.tr("ninelives.cmd.info.mastery_master"), false);
+		} else {
+			source.sendSuccess(() -> ServerMessages.tr("ninelives.cmd.info.lives", data.lives()), false);
+		}
 		source.sendSuccess(() -> ServerMessages.tr("ninelives.cmd.info.advancements", data.counted().size()), false);
-		source.sendSuccess(() -> ServerMessages.tr("ninelives.cmd.info.progress", periodic % perLife, perLife), false);
+		source.sendSuccess(() -> ServerMessages.tr("ninelives.cmd.info.mode_progress", mp.percent(), mp.done(), mp.total()), false);
+		if (data.completion() == CompletionState.ACTIVE) {
+			source.sendSuccess(() -> ServerMessages.tr("ninelives.cmd.info.progress", periodic % perLife, perLife), false);
+		}
 		String modeKey = ModeManager.isModeChosen(source.getServer())
 				? ModeManager.effectiveMode(source.getServer()).translationKey()
 				: "ninelives.screen.mode_unset";
@@ -110,11 +211,13 @@ public final class NinelivesCommand {
 		if (prot > 0) {
 			source.sendSuccess(() -> ServerMessages.tr("ninelives.cmd.info.protection", prot), false);
 		}
-		if (data.eliminated()) {
+		if (data.eliminated() && data.completion() == CompletionState.ACTIVE) {
 			source.sendSuccess(() -> ServerMessages.tr("ninelives.cmd.info.eliminated"), false);
 		}
 		ServerPlayer viewer = source.getPlayer();
-		if (viewer != null && !viewer.getUUID().equals(target.getUUID()) && ServerMessages.isPrompter(viewer)) {
+		if (viewer != null && !viewer.getUUID().equals(target.getUUID())
+				&& data.completion() == CompletionState.ACTIVE
+				&& ServerMessages.isPrompter(viewer)) {
 			source.sendSuccess(() -> Component.translatableWithFallback(
 					"ninelives.cmd.info.give_hint", com.reystin.ninelives.config.L10n.fallback("ninelives.cmd.info.give_hint"),
 					Clickables.giveButton(target.nameAndId().name())), false);
@@ -154,6 +257,9 @@ public final class NinelivesCommand {
 
 	private static int reset(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
 		ServerPlayer target = EntityArgument.getPlayer(ctx, "player");
+		if (LivesManager.data(target).completion() != CompletionState.ACTIVE) {
+			LivesManager.setCompletionState(target, CompletionState.ACTIVE);
+		}
 		LivesManager.setLives(target, NineLives.config().startingLives, true);
 		ctx.getSource().sendSuccess(() -> ServerMessages.tr("ninelives.cmd.reset",
 				target.nameAndId().name(), NineLives.config().startingLives), true);

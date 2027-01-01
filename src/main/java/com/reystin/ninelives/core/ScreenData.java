@@ -21,11 +21,14 @@ public final class ScreenData {
 		List<PayloadTypes.ScreenDataPayload.PlayerEntry> players = new ArrayList<>();
 		for (ServerPlayer other : server.getPlayerList().getPlayers()) {
 			PlayerData data = other.getAttached(Attachments.PLAYER_DATA);
+			CompletionState cs = data != null ? data.completion() : CompletionState.ACTIVE;
 			players.add(new PayloadTypes.ScreenDataPayload.PlayerEntry(
 					other.getUUID(), other.nameAndId().name(),
 					data != null ? data.lives() : 0,
 					data != null ? data.counted().size() : 0,
-					data != null && data.eliminated()));
+					data != null && data.eliminated(),
+					data != null && cs != CompletionState.OPTED_OUT ? data.activeBadge() : "",
+					cs.wireId));
 		}
 		return new PayloadTypes.ScreenDataPayload(
 				ServerMessages.buildSync(player),

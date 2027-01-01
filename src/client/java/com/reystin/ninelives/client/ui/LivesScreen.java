@@ -1,42 +1,51 @@
 package com.reystin.ninelives.client.ui;
 
 import com.mojang.authlib.GameProfile;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.reystin.ninelives.client.ClientNet;
 import com.reystin.ninelives.client.ClientState;
 import com.reystin.ninelives.client.NineLivesClient;
 import com.reystin.ninelives.client.hud.Textures;
 import com.reystin.ninelives.config.NLClientConfig;
+import com.reystin.ninelives.core.Badge;
+import com.reystin.ninelives.core.CompletionState;
 import com.reystin.ninelives.net.PayloadTypes;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerFaceWidget;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.component.ResolvableProfile;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * Экран жизней — центральный интерфейс мода.
- * Тёмная стеклянная панель (9-slice), три вкладки:
- * Обзор (большое анимированное сердце, мягкий ореол и искорки, перекатывающиеся
- * цифры, скруглённая полоса прогресса с переливом), Достижения (счётчики,
- * мини-полоски прогресса, скролл с мягкими краями и описание по клику),
- * Игроки (карточки с головами, пиксельными сердцами и акцентом «Оживить»).
+ * Экран жизней — центральный интерфейс мода Nine Lives 1.2.0:
+ * - Обзор: большое сердце (или золотое ∞ Мастера), прогресс до следующей жизни,
+ *   общий % режима и веха 50% (1❤), интерактивная панель выбора анимированного бейджа Tab;
+ * - Достижения: строка поиска в реальном времени, ЛКМ — плавный переход в древо достижений
+ *   (ванильное или Better Advancements), ПКМ — карточка с описанием и кнопкой «В древе»;
+ * - Игроки: карточки с головами, анимированными бейджами, статусами Мастера / Выкл и передачей жизней.
  */
 public class LivesScreen extends Screen {
-	public static final int PANEL_W = 300;
-	public static final int PANEL_H = 204;
+	public static final int PANEL_W = 304;
+	public static final int PANEL_H = 234;
 
 	private static final int CONTENT_TOP = 54;
-	private static final int CONTENT_BOTTOM = PANEL_H - 18;
+	private static final int CONTENT_BOTTOM = PANEL_H - 17;
 	private static final int ROW_H = 18;
 	private static final int ROW_GAP = 2;
 	private static final int PLAYER_ROW_H = 38;
@@ -45,6 +54,9 @@ public class LivesScreen extends Screen {
 
 	/** Dev-showcase: принудительная вкладка (0/1/2). Не используется в обычной работе. */
 	public static int debugTab = -1;
+
+	/** Сохранение вкладки, скролла и поиска при возврате из ConfigScreen. */
+	private boolean preserveStateOnInit;
 
 	// Анимация числа жизней.
 	private int shownLives = -1;
@@ -62,11 +74,13 @@ public class LivesScreen extends Screen {
 	private final List<GuiParticle> particles = new ArrayList<>();
 	private final List<AmbientEmber> embers = new ArrayList<>();
 
-	// Прокрутка.
+	// Прокрутка и поиск на вкладке достижений.
 	private int advScroll;
 	private int advMaxScroll;
 	private int playerScroll;
 	private int playerMaxScroll;
+	private String searchQuery = "";
+	private boolean searchFocused;
 
 	// Выбранное достижение (модальная карточка).
 	private PayloadTypes.ScreenDataPayload.AdvEntry selectedAdv;
@@ -77,11 +91,14 @@ public class LivesScreen extends Screen {
 	// Хиты последнего кадра (в координатах с учётом масштаба).
 	private final List<AdvRowHit> advHits = new ArrayList<>();
 	private final List<PlayerHit> playerHits = new ArrayList<>();
+	private final List<BadgeHit> badgeHits = new ArrayList<>();
 	private final Map<UUID, PlayerFaceWidget> faceCache = new HashMap<>();
-	private int closeX;
-	private int closeY;
-	private int gearX;
-	private int gearY;
+	private int closeX, closeY;
+	private int gearX, gearY;
+	private int searchX, searchY, searchW, searchH;
+	private int searchClearX, searchClearY;
+	private int detailTreeBtnX, detailTreeBtnY, detailTreeBtnW;
+	private int detailCloseBtnX, detailCloseBtnY, detailCloseBtnW;
 	private int viewportTop;
 	private int viewportBottom;
 
@@ -98,12 +115,18 @@ public class LivesScreen extends Screen {
 		progressDisplay = -1;
 		lastFrameNanos = 0;
 		lastEmberSpawnNanos = 0;
-		advScroll = 0;
-		playerScroll = 0;
 		selectedAdv = null;
 		transferDialog = null;
 		particles.clear();
 		embers.clear();
+		if (preserveStateOnInit) {
+			preserveStateOnInit = false;
+		} else {
+			advScroll = 0;
+			playerScroll = 0;
+			searchQuery = "";
+			searchFocused = false;
+		}
 		if (debugTab >= 0) {
 			tab = Tab.values()[Math.min(debugTab, Tab.values().length - 1)];
 		}
@@ -141,15 +164,16 @@ public class LivesScreen extends Screen {
 
 		advHits.clear();
 		playerHits.clear();
+		badgeHits.clear();
 
 		drawPanel(graphics, panelX, panelY, PANEL_W, PANEL_H);
 		drawHeader(graphics, panelX, panelY, mx, my, mouseX, mouseY);
 		drawTabs(graphics, panelX, panelY, mx, my);
 
 		switch (tab) {
-			case OVERVIEW -> drawOverview(graphics, panelX, panelY);
+			case OVERVIEW -> drawOverview(graphics, panelX, panelY, mx, my, mouseX, mouseY);
 			case ADVANCEMENTS -> drawAdvancements(graphics, panelX, panelY, mx, my, mouseX, mouseY);
-			case PLAYERS -> drawPlayers(graphics, panelX, panelY, mx, my);
+			case PLAYERS -> drawPlayers(graphics, panelX, panelY, mx, my, mouseX, mouseY);
 		}
 
 		if (selectedAdv != null) {
@@ -175,11 +199,12 @@ public class LivesScreen extends Screen {
 		this.gearX = this.closeX - 18;
 		this.gearY = panelY + 8;
 
-		Textures.full(graphics, Textures.HEART_FULL, panelX + 12, panelY + 11, 9, 9);
+		Textures.full(graphics,
+				ClientState.isMasterMode() ? Textures.HEART_FULL_GOLD : Textures.HEART_FULL,
+				panelX + 12, panelY + 11, 9, 9);
 		graphics.text(this.font, Component.translatable("ninelives.screen.title"),
 				panelX + 25, panelY + 11, 0xFFFFD980, true);
 
-		// Кнопка настроек (работает даже без Mod Menu).
 		boolean gearHover = selectedAdv == null && transferDialog == null
 				&& inside(mouseX, mouseY, gearX, gearY, 14, 14);
 		graphics.fill(gearX, gearY, gearX + 14, gearY + 14, gearHover ? 0x666E2438 : 0x331A0A10);
@@ -197,7 +222,7 @@ public class LivesScreen extends Screen {
 	}
 
 	private void drawTabs(GuiGraphicsExtractor graphics, int panelX, int panelY, float mouseX, float mouseY) {
-		int x = panelX + 14;
+		int x = panelX + 16;
 		int y = panelY + 28;
 		boolean interactive = selectedAdv == null && transferDialog == null;
 		for (Tab value : Tab.values()) {
@@ -214,7 +239,8 @@ public class LivesScreen extends Screen {
 	// Вкладка «Обзор»
 	// =====================================================================
 
-	private void drawOverview(GuiGraphicsExtractor graphics, int panelX, int panelY) {
+	private void drawOverview(GuiGraphicsExtractor graphics, int panelX, int panelY,
+			float mouseX, float mouseY, int rawMouseX, int rawMouseY) {
 		Minecraft mc = this.minecraft;
 		PayloadTypes.SyncPayload sync = ClientState.sync;
 		NLClientConfig config = NLClientConfig.get();
@@ -222,10 +248,11 @@ public class LivesScreen extends Screen {
 
 		if (sync == null) {
 			graphics.centeredText(mc.font, Component.translatable("ninelives.screen.waiting"),
-					cx, panelY + 100, 0xFFAAAAAA);
+					cx, panelY + 108, 0xFFAAAAAA);
 			return;
 		}
 
+		boolean master = sync.completionState() == CompletionState.MASTER_HALF_HEART.wireId;
 		long now = System.nanoTime();
 		float dt = lastFrameNanos == 0 ? 0f : Math.min(0.1f, (now - lastFrameNanos) / 1_000_000_000f);
 		lastFrameNanos = now;
@@ -235,15 +262,18 @@ public class LivesScreen extends Screen {
 		float gain = config.animations ? ClientState.gainEffect() : 0f;
 		float loss = config.animations ? ClientState.lossEffect() : 0f;
 		float progressFlash = config.animations ? ClientState.progressEffect() : 0f;
-		int heartCy = panelY + 86;
+		int heartCy = panelY + 80;
 		spawnParticles(cx, heartCy, gain, loss);
 		updateAmbientEmbers(graphics, cx, heartCy, now, sync, config);
 
-		// Мягкий радиальный ореол за большим сердцем (цвет отражает состояние игрока).
+		// Мягкий радиальный ореол за большим сердцем.
 		if (config.particles) {
 			int haloRgb;
 			float haloAlpha;
-			if (gain > 0.05f) {
+			if (master) {
+				haloRgb = 0xFFD980;
+				haloAlpha = 0.34f;
+			} else if (gain > 0.05f) {
 				haloRgb = 0xFFD980;
 				haloAlpha = 0.25f + 0.45f * gain;
 			} else if (loss > 0.05f) {
@@ -261,38 +291,56 @@ public class LivesScreen extends Screen {
 				haloRgb = 0xC83850;
 				haloAlpha = 0.22f;
 			}
-			int haloRadius = Math.round(48 + gain * 14f);
+			int haloRadius = Math.round(44 + gain * 12f);
 			Textures.halo(graphics, cx, heartCy, haloRadius,
 					(Math.round(haloAlpha * 255f) << 24) | haloRgb);
 		}
 
-		// Большое сердце: пульс зависит от числа жизней, вспышка/трещина — от событий.
-		float baseScale = 2.2f;
-		boolean lowLives = sync.lives() <= 2;
-		float pulseSpeed = lowLives ? 1.6f : sync.lives() <= 5 ? 1.15f : 0.85f;
+		// Большое сердце.
+		float baseScale = 1.95f;
+		boolean lowLives = !master && sync.lives() <= 2;
+		float pulseSpeed = lowLives ? 1.6f : (!master && sync.lives() <= 5) ? 1.15f : 0.85f;
 		float t = (now % 1_600_000_000L) / 1_600_000_000f;
 		float pulse = config.animations
-				? 1f + 0.055f * (float) Math.sin(t * Math.PI * 2 * pulseSpeed) : 1f;
-		float scale = baseScale * pulse + gain * 0.45f;
+				? 1f + 0.05f * (float) Math.sin(t * Math.PI * 2 * pulseSpeed) : 1f;
+		float scale = baseScale * pulse + gain * 0.4f;
 		int heartSize = Math.round(Textures.HEART_BIG_SIZE * scale);
 		int shakeX = (loss > 0.15f && config.animations)
 				? Math.round((float) Math.sin(now / 28_000_000.0) * 3.5f * loss) : 0;
 
-		Identifier heartTex = (loss > 0.15f || sync.eliminated()) ? Textures.HEART_BIG_CRACKED
+		Identifier heartTex = master ? Textures.HEART_BIG_GOLD
+				: (loss > 0.15f || sync.eliminated()) ? Textures.HEART_BIG_CRACKED
 				: gain > 0.1f ? Textures.HEART_BIG_GOLD : Textures.HEART_BIG_FULL;
 		Textures.full(graphics, heartTex,
 				cx - heartSize / 2 + shakeX, heartCy - heartSize / 2, heartSize, heartSize);
 
-		// Оптически выровненное число внутри широкой верхней части сердца.
-		drawRollingNumber(graphics, cx + shakeX, panelY + 75);
-		graphics.centeredText(mc.font, Component.translatable("ninelives.screen.lives"),
-				cx, panelY + 123, 0xFFB9AAB0);
+		if (master) {
+			graphics.pose().pushMatrix();
+			graphics.pose().translate(cx, panelY + 71);
+			graphics.pose().scale(2f, 2f);
+			graphics.centeredText(this.font, Component.literal("∞"), 0, 0, 0xFFFFF4C8);
+			graphics.pose().popMatrix();
+			graphics.centeredText(mc.font, Component.translatable("ninelives.screen.master_active"),
+					cx, panelY + 114, 0xFFFFD980);
+		} else {
+			drawRollingNumber(graphics, cx + shakeX, panelY + 70);
+			graphics.centeredText(mc.font, Component.translatable("ninelives.screen.lives"),
+					cx, panelY + 114, 0xFFB9AAB0);
+		}
 
-		// Скруглённая полоса прогресса до следующей жизни с золотым переливом.
-		if (sync.perLife() > 0) {
-			int barW = PANEL_W - 84;
-			int barX = panelX + 42;
-			int barY = panelY + 139;
+		// Полоса прогресса до следующей жизни (или статус Эгиды для Мастера).
+		int barW = PANEL_W - 84;
+		int barX = panelX + 42;
+		int barY = panelY + 127;
+		if (master) {
+			Component aegisText = sync.aegisCooldownSeconds() > 0
+					? Component.translatable("ninelives.hud.aegis_cooldown", sync.aegisCooldownSeconds())
+					: Component.translatable("ninelives.hud.aegis_ready");
+			int tw = 12 + mc.font.width(aegisText);
+			Textures.full(graphics, Textures.ICON_SHIELD, cx - tw / 2, barY + 1, 9, 9);
+			graphics.text(mc.font, aegisText, cx - tw / 2 + 12, barY + 2,
+					sync.aegisCooldownSeconds() > 0 ? 0xFFFFD980 : 0xFF8BEFFF, true);
+		} else if (sync.perLife() > 0) {
 			Textures.hStretch(graphics, Textures.PROGRESS_FRAME, barX, barY, barW, Textures.PROGRESS_H,
 					Textures.PROGRESS_W, Textures.PROGRESS_H, Textures.PROGRESS_CAP);
 			float fill = Math.max(0f, Math.min(1f, progressDisplay / sync.perLife()));
@@ -307,31 +355,131 @@ public class LivesScreen extends Screen {
 						Textures.PROGRESS_INNER_H, config.animations);
 			}
 			graphics.centeredText(mc.font, Component.translatable("ninelives.screen.progress_next",
-					sync.progress(), sync.perLife()), cx, barY + 14, 0xFFC9BFC4);
+					sync.progress(), sync.perLife()), cx, barY + 13, 0xFFC9BFC4);
 		}
 
-		// Режим и достижения.
+		// Общий прогресс режима и веха 50% (1 целое сердце).
 		String modeKey = sync.mode() == 1 ? "ninelives.mode.bc"
 				: sync.mode() == 0 ? "ninelives.mode.vanilla" : "ninelives.screen.mode_unset";
-		Component stats = Component.translatable("ninelives.screen.mode").append(": ")
-				.append(Component.translatable(modeKey))
+		Component modeLine = Component.translatable(modeKey)
 				.append(Component.literal("  ·  "))
-				.append(Component.translatable("ninelives.screen.adv_count", sync.advCount()));
-		graphics.centeredText(mc.font, stats, cx, panelY + 168, 0xFFB9AAB0);
+				.append(Component.translatable("ninelives.screen.mode_progress",
+						sync.modePercent(), sync.modeDone(), sync.modeTotal()));
+		graphics.centeredText(mc.font, clipText(modeLine, PANEL_W - 28), cx, panelY + 154, 0xFFB9AAB0);
 
-		// Статус защиты/выбывания.
+		// Вторая статусная строка: защита / наблюдатель / прогресс до 1❤.
+		int statusY = panelY + 166;
 		if (sync.protectionSeconds() > 0) {
 			Component protText = Component.translatable("ninelives.screen.protection", sync.protectionSeconds());
 			int totalW = 12 + mc.font.width(protText);
 			int startX = cx - totalW / 2;
-			Textures.full(graphics, Textures.ICON_SHIELD, startX, panelY + 182, 9, 9);
-			graphics.text(mc.font, protText, startX + 12, panelY + 183, 0xFF8BEFFF, true);
+			Textures.full(graphics, Textures.ICON_SHIELD, startX, statusY - 1, 9, 9);
+			graphics.text(mc.font, protText, startX + 12, statusY, 0xFF8BEFFF, true);
 		} else if (sync.eliminated()) {
 			graphics.centeredText(mc.font, Component.translatable("ninelives.screen.eliminated_note"),
-					cx, panelY + 183, 0xFFFF6068);
+					cx, statusY, 0xFFFF6068);
+		} else if (!master) {
+			if (sync.fullHeartUnlocked()) {
+				graphics.centeredText(mc.font, Component.translatable("ninelives.screen.full_heart_active"),
+						cx, statusY, 0xFFFFD980);
+			} else if (sync.modeTotal() > 0) {
+				int halfTarget = (sync.modeTotal() + 1) / 2;
+				int remaining = Math.max(0, halfTarget - sync.modeDone());
+				graphics.centeredText(mc.font, Component.translatable("ninelives.screen.to_full_heart", remaining),
+						cx, statusY, 0xFFD9C096);
+			}
 		}
 
+		// Интерактивный выбор анимированного бейджа для Tab.
+		drawBadgePicker(graphics, panelX, panelY + 181, sync, config.animations,
+				mouseX, mouseY, rawMouseX, rawMouseY);
+
 		updateParticles(graphics);
+	}
+
+	private void drawBadgePicker(GuiGraphicsExtractor graphics, int panelX, int topY,
+			PayloadTypes.SyncPayload sync, boolean animate,
+			float mouseX, float mouseY, int rawMouseX, int rawMouseY) {
+		int trayX = panelX + 14;
+		int trayW = PANEL_W - 28;
+		int trayH = 40;
+		graphics.fill(trayX, topY, trayX + trayW, topY + trayH, 0x2612080C);
+		graphics.fill(trayX, topY, trayX + trayW, topY + 1, 0x44D9A441);
+		graphics.fill(trayX, topY + trayH - 1, trayX + trayW, topY + trayH, 0x33D9A441);
+
+		graphics.text(this.font, Component.translatable("ninelives.screen.badge_section"),
+				trayX + 8, topY + 4, 0xFFB89E78, false);
+
+		String activeId = sync.activeBadge() == null ? "" : sync.activeBadge();
+		Badge activeBadge = Badge.byId(activeId);
+		Component activeLabel = activeBadge != null
+				? Component.translatable(activeBadge.titleKey())
+				: Component.translatable("ninelives.badge.none");
+		int activeW = this.font.width(activeLabel);
+		graphics.text(this.font, activeLabel, trayX + trayW - activeW - 8, topY + 4,
+				activeBadge != null ? 0xFFFFD980 : 0xFF8C7E84, false);
+
+		Set<String> unlocked = new HashSet<>(sync.unlockedBadges());
+		int slots = 1 + Badge.ALL.size(); // [none] + 8 badges
+		int slotSize = 18;
+		int gap = 5;
+		int rowW = slots * slotSize + (slots - 1) * gap;
+		int startX = trayX + (trayW - rowW) / 2;
+		int slotY = topY + 16;
+		boolean interactive = selectedAdv == null && transferDialog == null;
+
+		// Слот 0: снять бейдж («—»).
+		boolean noneSelected = activeId.isEmpty();
+		boolean noneHover = interactive && inside(mouseX, mouseY, startX, slotY, slotSize, slotSize);
+		drawBadgeSlotFrame(graphics, startX, slotY, slotSize, noneSelected, true, noneHover);
+		graphics.centeredText(this.font, Component.literal("—"), startX + slotSize / 2, slotY + 5,
+				noneSelected ? 0xFFFFD980 : 0xFFB0A2A8);
+		badgeHits.add(new BadgeHit("", true, startX, slotY, slotSize));
+		if (noneHover) {
+			graphics.setTooltipForNextFrame(Component.translatable("ninelives.badge.none"), rawMouseX, rawMouseY);
+		}
+
+		// Слоты 1..8: все анимированные бейджи (открытые — анимированы, закрытые — приглушены).
+		int sx = startX + slotSize + gap;
+		for (Badge b : Badge.ALL) {
+			boolean isUnlocked = unlocked.contains(b.id);
+			boolean isSelected = b.id.equals(activeId);
+			boolean hovered = interactive && inside(mouseX, mouseY, sx, slotY, slotSize, slotSize);
+			drawBadgeSlotFrame(graphics, sx, slotY, slotSize, isSelected, isUnlocked, hovered);
+
+			if (isUnlocked) {
+				Textures.drawAnimatedBadge(graphics, b.id, sx + 3, slotY + 3, 12, animate);
+			} else {
+				Textures.drawAnimatedBadgeTinted(graphics, b.id, sx + 3, slotY + 3, 12, false, 0x557A7078);
+			}
+			badgeHits.add(new BadgeHit(b.id, isUnlocked, sx, slotY, slotSize));
+
+			if (hovered) {
+				Component tip = isUnlocked
+						? (isSelected
+								? Component.translatable(b.titleKey()).append(Component.literal(" · "))
+										.append(Component.translatable("ninelives.screen.badge_equipped"))
+								: Component.translatable(b.titleKey()).append(Component.literal(" — "))
+										.append(Component.translatable(b.descKey())))
+						: Component.translatable(b.titleKey()).append(Component.literal(" ("))
+								.append(Component.translatable("ninelives.screen.badge_locked_hint",
+										Component.translatable(b.descKey())))
+								.append(Component.literal(")"));
+				graphics.setTooltipForNextFrame(tip, rawMouseX, rawMouseY);
+			}
+			sx += slotSize + gap;
+		}
+	}
+
+	private void drawBadgeSlotFrame(GuiGraphicsExtractor g, int x, int y, int size,
+			boolean selected, boolean unlocked, boolean hovered) {
+		int bg = selected ? 0x555E2232 : hovered ? 0x3A3D1C26 : unlocked ? 0x2A24141A : 0x1A100A0D;
+		int border = selected ? 0xFFFFD980 : hovered ? 0xCCE8B85C : unlocked ? 0x66A87E3C : 0x334C3E44;
+		g.fill(x, y, x + size, y + size, bg);
+		g.fill(x, y, x + size, y + 1, border);
+		g.fill(x, y + size - 1, x + size, y + size, border);
+		g.fill(x, y, x + 1, y + size, border);
+		g.fill(x + size - 1, y, x + size, y + size, border);
 	}
 
 	private void drawRollingNumber(GuiGraphicsExtractor graphics, int cx, int y) {
@@ -407,7 +555,8 @@ public class LivesScreen extends Screen {
 			float vy = (float) (-16.0 - Math.random() * 14.0);
 			int rgb = sync.eliminated() ? 0xAA6A74
 					: sync.protectionSeconds() > 0 ? 0x7FE8FF
-					: sync.lives() <= 1 ? 0xFF5566 : 0xFFD980;
+					: (sync.completionState() != CompletionState.MASTER_HALF_HEART.wireId && sync.lives() <= 1)
+							? 0xFF5566 : 0xFFD980;
 			long life = (long) ((1.6 + Math.random() * 1.1) * 1_000_000_000L);
 			embers.add(new AmbientEmber(cx + ox, cy + oy, vx, vy, rgb, life, now));
 		}
@@ -485,7 +634,7 @@ public class LivesScreen extends Screen {
 	}
 
 	// =====================================================================
-	// Вкладка «Достижения»
+	// Вкладка «Достижения» (поиск + ЛКМ переход в древо + ПКМ описание)
 	// =====================================================================
 
 	private void drawAdvancements(GuiGraphicsExtractor graphics, int panelX, int panelY,
@@ -493,7 +642,46 @@ public class LivesScreen extends Screen {
 		PayloadTypes.ScreenDataPayload data = ClientState.screenData;
 		int x = panelX + 12;
 		int width = PANEL_W - 26;
-		int top = panelY + CONTENT_TOP + 2;
+		int cx = panelX + PANEL_W / 2;
+
+		// Компактная бордово-золотая строка поиска сверху вкладки.
+		this.searchX = x;
+		this.searchY = panelY + CONTENT_TOP;
+		this.searchW = width;
+		this.searchH = 16;
+		boolean searchHover = selectedAdv == null && transferDialog == null
+				&& inside(mouseX, mouseY, searchX, searchY, searchW, searchH);
+		int sBorder = searchFocused ? 0xEEFFD980 : searchHover ? 0x99D9A441 : 0x55A87E3C;
+		graphics.fill(searchX, searchY, searchX + searchW, searchY + searchH, 0x6612080D);
+		graphics.fill(searchX, searchY, searchX + searchW, searchY + 1, sBorder);
+		graphics.fill(searchX, searchY + searchH - 1, searchX + searchW, searchY + searchH, sBorder);
+		graphics.fill(searchX, searchY, searchX + 1, searchY + searchH, sBorder);
+		graphics.fill(searchX + searchW - 1, searchY, searchX + searchW, searchY + searchH, sBorder);
+
+		int textMaxW = searchW - (searchQuery.isEmpty() ? 14 : 26);
+		if (searchQuery.isEmpty()) {
+			Component hint = Component.translatable("ninelives.screen.search_hint");
+			graphics.text(this.font, clipText(hint, textMaxW), searchX + 6, searchY + 4, 0xFF7D6E74, false);
+		} else {
+			String shown = clipPlain(searchQuery, textMaxW);
+			graphics.text(this.font, shown, searchX + 6, searchY + 4, 0xFFF5ECEF, false);
+		}
+		if (searchFocused && ((System.nanoTime() / 450_000_000L) & 1L) == 0L) {
+			int curX = searchX + 6 + this.font.width(clipPlain(searchQuery, textMaxW));
+			graphics.fill(curX, searchY + 3, curX + 1, searchY + searchH - 3, 0xFFFFD980);
+		}
+		if (!searchQuery.isEmpty()) {
+			this.searchClearX = searchX + searchW - 14;
+			this.searchClearY = searchY + 2;
+			boolean clrHover = inside(mouseX, mouseY, searchClearX, searchClearY, 12, 12);
+			graphics.centeredText(this.font, Component.literal("×"), searchClearX + 6, searchClearY + 2,
+					clrHover ? 0xFFFFFFFF : 0xFFB8AAB0);
+		} else {
+			this.searchClearX = -1000;
+			this.searchClearY = -1000;
+		}
+
+		int top = searchY + searchH + 4;
 		int bottom = panelY + CONTENT_BOTTOM;
 		int viewport = bottom - top;
 		this.viewportTop = top;
@@ -501,54 +689,64 @@ public class LivesScreen extends Screen {
 
 		if (data == null) {
 			graphics.centeredText(this.font, Component.translatable("ninelives.screen.waiting"),
-					panelX + PANEL_W / 2, panelY + 102, 0xFFAAAAAA);
+					cx, panelY + 112, 0xFFAAAAAA);
 			return;
 		}
 
-		int cx = panelX + PANEL_W / 2;
 		if (data.hard().isEmpty() && data.nearest().isEmpty()) {
 			advMaxScroll = 0;
 			advScroll = 0;
 			graphics.centeredText(this.font, Component.translatable("ninelives.screen.no_advancements"),
-					cx, panelY + 96, 0xFFAAAAAA);
+					cx, panelY + 108, 0xFFAAAAAA);
 			if (ClientState.sync != null && ClientState.sync.mode() == 1) {
 				graphics.centeredText(this.font, Component.translatable("ninelives.screen.bacap_missing"),
-						cx, panelY + 110, 0xFF7A7076);
+						cx, panelY + 122, 0xFF7A7076);
 			}
 			return;
 		}
 
-		int hardRows = Math.max(1, data.hard().size());
-		int nearestRows = Math.max(1, data.nearest().size());
+		List<PayloadTypes.ScreenDataPayload.AdvEntry> hardFiltered = filterAdvancements(data.hard());
+		List<PayloadTypes.ScreenDataPayload.AdvEntry> nearestFiltered = filterAdvancements(data.nearest());
+
+		if (!searchQuery.isEmpty() && hardFiltered.isEmpty() && nearestFiltered.isEmpty()) {
+			advMaxScroll = 0;
+			advScroll = 0;
+			graphics.centeredText(this.font, Component.translatable("ninelives.screen.no_matches"),
+					cx, panelY + 116, 0xFF9E8E94);
+			graphics.centeredText(this.font, clipText(Component.translatable("ninelives.screen.hint"), PANEL_W - 24),
+					cx, panelY + PANEL_H - 12, 0xFF7D7076);
+			return;
+		}
+
+		int hardRows = Math.max(1, hardFiltered.size());
+		int nearestRows = Math.max(1, nearestFiltered.size());
 		int contentHeight = 15 + hardRows * (ROW_H + ROW_GAP)
 				+ 11 + 15 + nearestRows * (ROW_H + ROW_GAP);
 		advMaxScroll = Math.max(0, contentHeight - viewport);
 		advScroll = Math.max(0, Math.min(advScroll, advMaxScroll));
 
 		int hardDone = 0;
-		for (var e : data.hard()) {
+		for (var e : hardFiltered) {
 			if (e.done()) hardDone++;
 		}
-		String hardCountLabel = data.hard().isEmpty() ? "" : (hardDone + " / " + data.hard().size());
-		String nearestCountLabel = data.nearest().isEmpty() ? "" : String.valueOf(data.nearest().size());
+		String hardCountLabel = hardFiltered.isEmpty() ? "" : (hardDone + " / " + hardFiltered.size());
+		String nearestCountLabel = nearestFiltered.isEmpty() ? "" : String.valueOf(nearestFiltered.size());
 
 		graphics.enableScissor(panelX + 10, top, panelX + PANEL_W - 10, bottom);
 		int y = top - advScroll;
 		y = drawSection(graphics, Component.translatable(
 				ClientState.sync != null && ClientState.sync.mode() == 1
 						? "ninelives.screen.super_list" : "ninelives.screen.hard_list"),
-				hardCountLabel, data.hard(), x, y, width, mouseX, mouseY, rawMouseX, rawMouseY, top, bottom);
+				hardCountLabel, hardFiltered, x, y, width, mouseX, mouseY, rawMouseX, rawMouseY, top, bottom);
 
-		// Тонкий золотой разделитель между секциями.
 		y += 4;
 		graphics.fill(x + 2, y, x + width - 2, y + 1, 0x33D9A441);
 		y += 6;
 
 		drawSection(graphics, Component.translatable("ninelives.screen.nearest"),
-				nearestCountLabel, data.nearest(), x, y, width, mouseX, mouseY, rawMouseX, rawMouseY, top, bottom);
+				nearestCountLabel, nearestFiltered, x, y, width, mouseX, mouseY, rawMouseX, rawMouseY, top, bottom);
 		graphics.disableScissor();
 
-		// Мягкие фэйды по верхнему и нижнему краю прокрутки.
 		if (advScroll > 0) {
 			graphics.fillGradient(panelX + 10, top, panelX + PANEL_W - 10, top + 10, 0xCC1C1016, 0x001C1016);
 		}
@@ -559,9 +757,23 @@ public class LivesScreen extends Screen {
 		drawScrollbar(graphics, panelX + PANEL_W - 8, top, viewport,
 				contentHeight, advScroll, advMaxScroll);
 
-		// Ненавязчивая подсказка по управлению в самом низу панели.
 		graphics.centeredText(this.font, clipText(Component.translatable("ninelives.screen.hint"), PANEL_W - 24),
-				cx, panelY + PANEL_H - 13, 0xFF7D7076);
+				cx, panelY + PANEL_H - 12, 0xFF7D7076);
+	}
+
+	private List<PayloadTypes.ScreenDataPayload.AdvEntry> filterAdvancements(
+			List<PayloadTypes.ScreenDataPayload.AdvEntry> list) {
+		if (searchQuery.isEmpty()) return list;
+		String needle = searchQuery.toLowerCase(Locale.ROOT);
+		List<PayloadTypes.ScreenDataPayload.AdvEntry> out = new ArrayList<>();
+		for (var e : list) {
+			if (e.title().getString().toLowerCase(Locale.ROOT).contains(needle)
+					|| e.description().getString().toLowerCase(Locale.ROOT).contains(needle)
+					|| e.id().toLowerCase(Locale.ROOT).contains(needle)) {
+				out.add(e);
+			}
+		}
+		return out;
 	}
 
 	private int drawSection(GuiGraphicsExtractor graphics, Component title, String countBadge,
@@ -626,7 +838,6 @@ public class LivesScreen extends Screen {
 		return y;
 	}
 
-	/** Снимает серверные стили и скобки — цвет задаёт тема экрана. */
 	private static Component plain(Component component) {
 		return Component.literal(component.getString());
 	}
@@ -641,8 +852,8 @@ public class LivesScreen extends Screen {
 	}
 
 	private void drawAdvDetail(GuiGraphicsExtractor graphics, int panelX, int panelY, float mouseX, float mouseY) {
-		int w = 244;
-		int h = 124;
+		int w = 256;
+		int h = 132;
 		int x = panelX + (PANEL_W - w) / 2;
 		int y = panelY + (PANEL_H - h) / 2;
 		graphics.fill(panelX, panelY, panelX + PANEL_W, panelY + PANEL_H, 0x88000000);
@@ -668,22 +879,37 @@ public class LivesScreen extends Screen {
 		Component line = Component.translatable("ninelives.screen.detail_status", status)
 				.append(Component.literal("  ·  "))
 				.append(Component.translatable("ninelives.screen.detail_progress", selectedAdv.percent()));
-		graphics.text(this.font, line, x + 14, y + h - 40, 0xFFE0D6DA, false);
+		graphics.text(this.font, line, x + 14, y + h - 41, 0xFFE0D6DA, false);
 
-		int btnW = 86;
-		int btnX = x + (w - btnW) / 2;
+		// Две кнопки: «В древе достижений» и «Закрыть».
 		int btnY = y + h - 25;
-		boolean hover = inside(mouseX, mouseY, btnX, btnY, btnW, 17);
-		Textures.button(graphics, hover, btnX, btnY, btnW, 17);
+		this.detailTreeBtnW = 132;
+		this.detailCloseBtnW = 84;
+		int totalW = detailTreeBtnW + 8 + detailCloseBtnW;
+		this.detailTreeBtnX = x + (w - totalW) / 2;
+		this.detailTreeBtnY = btnY;
+		this.detailCloseBtnX = detailTreeBtnX + detailTreeBtnW + 8;
+		this.detailCloseBtnY = btnY;
+
+		boolean treeHover = inside(mouseX, mouseY, detailTreeBtnX, detailTreeBtnY, detailTreeBtnW, 17);
+		Textures.button(graphics, treeHover, detailTreeBtnX, detailTreeBtnY, detailTreeBtnW, 17);
+		graphics.centeredText(this.font, Component.translatable("ninelives.screen.show_in_tree"),
+				detailTreeBtnX + detailTreeBtnW / 2, detailTreeBtnY + 5,
+				treeHover ? 0xFFFFFFFF : 0xFFFFE39A);
+
+		boolean closeHover = inside(mouseX, mouseY, detailCloseBtnX, detailCloseBtnY, detailCloseBtnW, 17);
+		Textures.button(graphics, closeHover, detailCloseBtnX, detailCloseBtnY, detailCloseBtnW, 17);
 		graphics.centeredText(this.font, Component.translatable("ninelives.screen.close"),
-				btnX + btnW / 2, btnY + 5, hover ? 0xFFFFFFFF : 0xFFE0D6DA);
+				detailCloseBtnX + detailCloseBtnW / 2, detailCloseBtnY + 5,
+				closeHover ? 0xFFFFFFFF : 0xFFE0D6DA);
 	}
 
 	// =====================================================================
 	// Вкладка «Игроки»
 	// =====================================================================
 
-	private void drawPlayers(GuiGraphicsExtractor graphics, int panelX, int panelY, float mouseX, float mouseY) {
+	private void drawPlayers(GuiGraphicsExtractor graphics, int panelX, int panelY,
+			float mouseX, float mouseY, int rawMouseX, int rawMouseY) {
 		PayloadTypes.ScreenDataPayload data = ClientState.screenData;
 		int x = panelX + 12;
 		int width = PANEL_W - 26;
@@ -695,7 +921,7 @@ public class LivesScreen extends Screen {
 
 		if (data == null) {
 			graphics.centeredText(this.font, Component.translatable("ninelives.screen.waiting"),
-					panelX + PANEL_W / 2, panelY + 102, 0xFFAAAAAA);
+					panelX + PANEL_W / 2, panelY + 112, 0xFFAAAAAA);
 			return;
 		}
 		int rowStep = PLAYER_ROW_H + 5;
@@ -704,7 +930,10 @@ public class LivesScreen extends Screen {
 		playerScroll = Math.max(0, Math.min(playerScroll, playerMaxScroll));
 
 		UUID selfId = this.minecraft.player != null ? this.minecraft.player.getUUID() : null;
+		boolean selfActive = ClientState.sync == null
+				|| ClientState.sync.completionState() == CompletionState.ACTIVE.wireId;
 		boolean interactive = selectedAdv == null && transferDialog == null;
+		boolean animate = NLClientConfig.get().animations;
 
 		graphics.enableScissor(panelX + 10, top, panelX + PANEL_W - 10, bottom);
 		int y = top - playerScroll;
@@ -713,12 +942,14 @@ public class LivesScreen extends Screen {
 			boolean hovered = interactive && visible
 					&& inside(mouseX, mouseY, x, y, width, PLAYER_ROW_H)
 					&& mouseY >= top && mouseY < bottom;
-			boolean spec = entry.spectator();
+			boolean master = entry.completionState() == CompletionState.MASTER_HALF_HEART.wireId;
+			boolean optedOut = entry.completionState() == CompletionState.OPTED_OUT.wireId;
+			boolean spec = entry.spectator() && !master && !optedOut;
 
-			// Тёмно-стеклянная карточка игрока с тонкой бордово-золотой рамкой.
 			int bg = spec ? (hovered ? 0x33341A22 : 0x241E1217)
+					: master ? (hovered ? 0x36442A1E : 0x24301E16)
 					: (hovered ? 0x2EFFD980 : 0x1EFFFFFF);
-			int border = spec ? 0x66A04452 : (hovered ? 0x88FFD980 : 0x44D9A441);
+			int border = spec ? 0x66A04452 : master ? 0x99FFD980 : (hovered ? 0x88FFD980 : 0x44D9A441);
 			graphics.fill(x, y, x + width, y + PLAYER_ROW_H, bg);
 			graphics.fill(x, y, x + width, y + 1, border);
 			graphics.fill(x, y + PLAYER_ROW_H - 1, x + width, y + PLAYER_ROW_H, 0x33000000);
@@ -739,36 +970,67 @@ public class LivesScreen extends Screen {
 				graphics.fill(x + 6, y + 6, x + 32, y + 32, 0xFF3A2A30);
 			}
 
-			int nameColor = spec ? 0xFFB89AA2 : 0xFFFFFFFF;
+			int nameColor = spec ? 0xFFB89AA2 : optedOut ? 0xFF9E9498 : 0xFFFFFFFF;
 			graphics.text(this.font, entry.name(), x + 38, y + 7, nameColor, true);
 
-			// Пиксельное сердце + число жизней + звезда достижений.
-			Identifier heartIcon = spec ? Textures.HEART_CRACKED
-					: entry.lives() >= 15 ? Textures.HEART_FULL_GOLD : Textures.HEART_FULL;
-			Textures.full(graphics, heartIcon, x + 38, y + 20, 9, 9);
-			String livesStr = String.valueOf(entry.lives());
-			int livesColor = spec ? 0xFF9E8A90
-					: entry.lives() <= 2 ? 0xFFFF6060 : entry.lives() >= 15 ? 0xFFFFD980 : 0xFFE8DFE2;
-			graphics.text(this.font, livesStr, x + 50, y + 21, livesColor, true);
-
-			int starX = x + 58 + this.font.width(livesStr);
-			graphics.text(this.font, "★" + entry.advCount(), starX, y + 21,
-					spec ? 0xFF8C7E84 : 0xFFE5C470, true);
-
-			if (spec) {
-				Component specTag = Component.translatable("ninelives.screen.spectator");
-				int tagX = starX + this.font.width("★" + entry.advCount()) + 8;
-				if (tagX + this.font.width(specTag) < x + width - 86) {
-					graphics.text(this.font, specTag, tagX, y + 21, 0xFFCC6874, false);
+			// Анимированный бейдж 9×9 рядом с именем (кроме OPTED_OUT).
+			if (!optedOut && entry.activeBadge() != null && !entry.activeBadge().isEmpty()) {
+				int bx = x + 38 + this.font.width(entry.name()) + 4;
+				int by = y + 6;
+				Textures.drawAnimatedBadge(graphics, entry.activeBadge(), bx, by, 9, animate);
+				if (interactive && visible && inside(mouseX, mouseY, bx - 1, by - 1, 11, 11)) {
+					Badge b = Badge.byId(entry.activeBadge());
+					if (b != null) {
+						graphics.setTooltipForNextFrame(Component.translatable(b.titleKey()), rawMouseX, rawMouseY);
+					}
 				}
 			}
 
-			// Себе жизнь не передать: у своей карточки кнопки нет.
+			// Нижняя строка: сердце + жизни (или ∞ / Выкл) + звезда достижений.
+			if (optedOut) {
+				graphics.text(this.font, Component.translatable("ninelives.screen.opted_out_badge"),
+						x + 38, y + 21, 0xFF8E8086, false);
+			} else if (master) {
+				Textures.full(graphics, Textures.HEART_FULL_GOLD, x + 38, y + 20, 9, 9);
+				graphics.text(this.font, "∞", x + 50, y + 21, 0xFFFFD980, true);
+				int starX = x + 64;
+				graphics.text(this.font, "★" + entry.advCount(), starX, y + 21, 0xFFFFD980, true);
+			} else {
+				Identifier heartIcon = spec ? Textures.HEART_CRACKED
+						: entry.lives() >= 15 ? Textures.HEART_FULL_GOLD : Textures.HEART_FULL;
+				Textures.full(graphics, heartIcon, x + 38, y + 20, 9, 9);
+				String livesStr = String.valueOf(entry.lives());
+				int livesColor = spec ? 0xFF9E8A90
+						: entry.lives() <= 2 ? 0xFFFF6060 : entry.lives() >= 15 ? 0xFFFFD980 : 0xFFE8DFE2;
+				graphics.text(this.font, livesStr, x + 50, y + 21, livesColor, true);
+
+				int starX = x + 58 + this.font.width(livesStr);
+				graphics.text(this.font, "★" + entry.advCount(), starX, y + 21,
+						spec ? 0xFF8C7E84 : 0xFFE5C470, true);
+
+				if (spec) {
+					Component specTag = Component.translatable("ninelives.screen.spectator");
+					int tagX = starX + this.font.width("★" + entry.advCount()) + 8;
+					if (tagX + this.font.width(specTag) < x + width - 86) {
+						graphics.text(this.font, specTag, tagX, y + 21, 0xFFCC6874, false);
+					}
+				}
+			}
+
+			// Правая часть карточки: статус или кнопка передачи.
 			if (selfId != null && selfId.equals(entry.uuid())) {
 				Component you = Component.translatable("ninelives.screen.you");
 				graphics.text(this.font, you, x + width - 8 - this.font.width(you), y + 14,
 						0xFF9E9398, false);
-			} else {
+			} else if (master) {
+				Component tag = Component.translatable("ninelives.screen.master_badge");
+				graphics.text(this.font, tag, x + width - 8 - this.font.width(tag), y + 14,
+						0xFFFFD980, true);
+			} else if (optedOut) {
+				Component tag = Component.translatable("ninelives.screen.opted_out_badge");
+				graphics.text(this.font, tag, x + width - 8 - this.font.width(tag), y + 14,
+						0xFF8C7E84, false);
+			} else if (selfActive) {
 				Component giveLabel = Component.translatable(spec ? "ninelives.screen.revive" : "ninelives.screen.give");
 				int btnW = Math.min(width - 60, Math.max(76, this.font.width(giveLabel) + 18));
 				int btnH = 18;
@@ -777,7 +1039,6 @@ public class LivesScreen extends Screen {
 				boolean btnHovered = interactive && visible
 						&& inside(mouseX, mouseY, btnX, btnY, btnW, btnH)
 						&& mouseY >= top && mouseY < bottom;
-				// Выбывшего игрока подсвечиваем золотой кнопкой «Оживить».
 				Textures.button(graphics, btnHovered || spec, btnX, btnY, btnW, btnH);
 				int btnTextColor = spec
 						? (btnHovered ? 0xFFFFFFFF : 0xFFFFE39A)
@@ -804,8 +1065,21 @@ public class LivesScreen extends Screen {
 	}
 
 	// =====================================================================
-	// Ввод
+	// Ввод (клавиатура, поиск, ЛКМ/ПКМ)
 	// =====================================================================
+
+	@Override
+	public boolean charTyped(CharacterEvent event) {
+		if (tab == Tab.ADVANCEMENTS && selectedAdv == null && transferDialog == null) {
+			if (event.isAllowedChatCharacter() && searchQuery.length() < 48) {
+				searchFocused = true;
+				searchQuery += event.codepointAsString();
+				advScroll = 0;
+				return true;
+			}
+		}
+		return super.charTyped(event);
+	}
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
@@ -834,6 +1108,26 @@ public class LivesScreen extends Screen {
 			}
 			return true;
 		}
+		if (tab == Tab.ADVANCEMENTS && (searchFocused || !searchQuery.isEmpty())) {
+			if (event.key() == InputConstants.KEY_BACKSPACE && !searchQuery.isEmpty()) {
+				searchQuery = searchQuery.substring(0, searchQuery.length() - 1);
+				advScroll = 0;
+				return true;
+			}
+			if (event.isEscape()) {
+				if (!searchQuery.isEmpty()) {
+					searchQuery = "";
+					advScroll = 0;
+					searchFocused = false;
+					return true;
+				}
+				searchFocused = false;
+			}
+			// Пока фокус в поиске, клавиша O печатает букву «o», а не закрывает экран.
+			if (searchFocused && !event.isEscape()) {
+				return true;
+			}
+		}
 		if (NineLivesClient.openScreenKey != null && NineLivesClient.openScreenKey.matches(event)) {
 			this.onClose();
 			return true;
@@ -842,7 +1136,7 @@ public class LivesScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubled) {
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
 		float scale = uiScale();
 		float mx = (float) (event.x() / scale);
 		float my = (float) (event.y() / scale);
@@ -865,20 +1159,26 @@ public class LivesScreen extends Screen {
 		}
 
 		if (selectedAdv != null) {
-			int dw = 244;
-			int dh = 124;
+			int dw = 256;
+			int dh = 132;
 			int dx = panelX + (PANEL_W - dw) / 2;
 			int dy = panelY + (PANEL_H - dh) / 2;
-			int btnW = 86;
-			int btnX = dx + (dw - btnW) / 2;
-			int btnY = dy + dh - 25;
-			if (inside(mx, my, btnX, btnY, btnW, 17) || !inside(mx, my, dx, dy, dw, dh)) {
+			if (inside(mx, my, detailTreeBtnX, detailTreeBtnY, detailTreeBtnW, 17)) {
+				String id = selectedAdv.id();
+				selectedAdv = null;
+				preserveStateOnInit = true;
+				AdvancementJump.jumpTo(id, this);
+				return true;
+			}
+			if (inside(mx, my, detailCloseBtnX, detailCloseBtnY, detailCloseBtnW, 17)
+					|| !inside(mx, my, dx, dy, dw, dh)) {
 				selectedAdv = null;
 			}
 			return true;
 		}
 
 		if (inside(mx, my, gearX, gearY, 14, 14)) {
+			preserveStateOnInit = true;
 			this.minecraft.gui.setScreen(new ConfigScreen(this));
 			return true;
 		}
@@ -888,7 +1188,7 @@ public class LivesScreen extends Screen {
 			return true;
 		}
 
-		int tabX = panelX + 14;
+		int tabX = panelX + 16;
 		int tabY = panelY + 28;
 		for (Tab value : Tab.values()) {
 			if (inside(mx, my, tabX, tabY, Textures.TAB_W, Textures.TAB_H)) {
@@ -896,6 +1196,7 @@ public class LivesScreen extends Screen {
 					tab = value;
 					advScroll = 0;
 					playerScroll = 0;
+					searchFocused = false;
 					ClientNet.requestScreenData();
 				}
 				return true;
@@ -903,11 +1204,48 @@ public class LivesScreen extends Screen {
 			tabX += Textures.TAB_W + 4;
 		}
 
-		if (tab == Tab.ADVANCEMENTS && my >= viewportTop && my < viewportBottom) {
-			for (AdvRowHit hit : advHits) {
-				if (inside(mx, my, hit.x(), hit.y(), hit.width(), hit.height())) {
-					selectedAdv = hit.entry();
+		// Клики по слотам выбора бейджа на вкладке «Обзор».
+		if (tab == Tab.OVERVIEW) {
+			for (BadgeHit hit : badgeHits) {
+				if (inside(mx, my, hit.x(), hit.y(), hit.size(), hit.size())) {
+					if (hit.unlocked()) {
+						ClientPlayBridge.selectBadge(hit.badgeId());
+						if (NLClientConfig.get().sounds) {
+							ClientNet.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.6f, 1.15f);
+						}
+					}
 					return true;
+				}
+			}
+		}
+
+		// Поиск и строки на вкладке «Достижения».
+		if (tab == Tab.ADVANCEMENTS) {
+			if (!searchQuery.isEmpty() && inside(mx, my, searchClearX, searchClearY, 12, 12)) {
+				searchQuery = "";
+				advScroll = 0;
+				searchFocused = true;
+				return true;
+			}
+			if (inside(mx, my, searchX, searchY, searchW, searchH)) {
+				searchFocused = true;
+				return true;
+			}
+			searchFocused = false;
+
+			if (my >= viewportTop && my < viewportBottom) {
+				for (AdvRowHit hit : advHits) {
+					if (inside(mx, my, hit.x(), hit.y(), hit.width(), hit.height())) {
+						if (event.button() == 1) {
+							// ПКМ — карточка с описанием и прогрессом.
+							selectedAdv = hit.entry();
+						} else {
+							// ЛКМ — плавный переход в древо достижений (ванильное / Better Advancements).
+							preserveStateOnInit = true;
+							AdvancementJump.jumpTo(hit.entry().id(), this);
+						}
+						return true;
+					}
 				}
 			}
 		}
@@ -969,6 +1307,15 @@ public class LivesScreen extends Screen {
 		return Component.literal(plain + "…");
 	}
 
+	private String clipPlain(String text, int maxWidth) {
+		if (this.font.width(text) <= maxWidth) return text;
+		String s = text;
+		while (!s.isEmpty() && this.font.width("…" + s) > maxWidth) {
+			s = s.substring(1);
+		}
+		return "…" + s;
+	}
+
 	private static float easeOutCubic(float t) {
 		return 1f - (1f - t) * (1f - t) * (1f - t);
 	}
@@ -977,6 +1324,9 @@ public class LivesScreen extends Screen {
 	}
 
 	private record PlayerHit(PayloadTypes.ScreenDataPayload.PlayerEntry entry, int x, int y, int width, int height) {
+	}
+
+	private record BadgeHit(String badgeId, boolean unlocked, int x, int y, int size) {
 	}
 
 	// =====================================================================

@@ -703,4 +703,179 @@ public class NineLivesGameTests {
 		isFalse(helper, enabled, "enablePack must return false for a pack not in PackRepository");
 		helper.succeed();
 	}
+
+	// ===== 1.2.0: кастомные достижения, веха 50% (1❤), бейджи, выбор 100%, Эгида Мастера =====
+
+	private static void awardAllCriteria(ServerPlayer p, AdvancementHolder h) {
+		for (String criterion : h.value().criteria().keySet()) {
+			p.getAdvancements().award(h, criterion);
+		}
+	}
+
+	/** Собственные достижения ninelives:* загружаются, считаются в жизни, но не раздувают знаменатель режима. */
+	@GameTest
+	public void customAdvancementsCountedButExcludedFromModeDenominator(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		MinecraftServer server = helper.getLevel().getServer();
+		ModeManager.setMode(server, com.reystin.ninelives.core.Mode.VANILLA);
+		LivesManager.setLives(p, 9, false);
+
+		AdvancementHolder custom = holder(helper, "ninelives:share_heart");
+		var before = com.reystin.ninelives.advancement.NineLivesAdvancements.modeProgress(p);
+		int countedBefore = LivesManager.data(p).counted().size();
+
+		awardAllCriteria(p, custom);
+
+		var after = com.reystin.ninelives.advancement.NineLivesAdvancements.modeProgress(p);
+		eq(helper, before.total(), after.total(), "custom advancement must not inflate mode total");
+		eq(helper, before.done(), after.done(), "custom advancement must not count toward mode done");
+		isTrue(helper, LivesManager.data(p).counted().contains("ninelives:share_heart"),
+				"custom advancement must be counted toward periodic life counter");
+		isTrue(helper, LivesManager.data(p).counted().size() > countedBefore, "counted size increased");
+		helper.succeed();
+	}
+
+	/** На 50% достижений активного режима максимум здоровья однократно растёт до 2.0 HP (1 целое сердце). */
+	@GameTest
+	public void fiftyPercentUnlocksFullHeartOnce(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		MinecraftServer server = helper.getLevel().getServer();
+		ModeManager.setMode(server, com.reystin.ninelives.core.Mode.VANILLA);
+		LivesManager.setLives(p, 9, false);
+		com.reystin.ninelives.core.HealthEnforcer.enforce(p);
+		eq(helper, 1.0, p.getAttribute(Attributes.MAX_HEALTH).getValue(), "starts at 0.5 heart (1.0 HP)");
+
+		var allVanilla = new java.util.ArrayList<AdvancementHolder>();
+		for (AdvancementHolder h : server.getAdvancements().getAllAdvancements()) {
+			if (AdvancementCounter.isCountable(h.value())
+					&& AdvancementCounter.isModeNamespace(com.reystin.ninelives.core.Mode.VANILLA, h.id())) {
+				allVanilla.add(h);
+			}
+		}
+		int half = (allVanilla.size() + 1) / 2;
+		for (int i = 0; i < half; i++) {
+			awardAllCriteria(p, allVanilla.get(i));
+		}
+		com.reystin.ninelives.advancement.NineLivesAdvancements.evaluateMilestones(p);
+
+		PlayerData data = LivesManager.data(p);
+		isTrue(helper, data.fullHeartUnlocked(), "50% must unlock full heart");
+		eq(helper, 2.0, p.getAttribute(Attributes.MAX_HEALTH).getValue(), "50% max health must be 2.0 HP");
+		isTrue(helper, data.unlockedBadges().contains(com.reystin.ninelives.core.Badge.TIER_20.id), "tier_20 unlocked");
+		isTrue(helper, data.unlockedBadges().contains(com.reystin.ninelives.core.Badge.TIER_40.id), "tier_40 unlocked");
+		isTrue(helper, p.getAdvancements().getOrStartProgress(holder(helper, "ninelives:progress_20")).isDone(), "progress_20 done");
+		isTrue(helper, p.getAdvancements().getOrStartProgress(holder(helper, "ninelives:progress_40")).isDone(), "progress_40 done");
+		helper.succeed();
+	}
+
+	/** Спасение тотемом бессмертия открывает достижение ninelives:cheated_death и бейдж cheated_death. */
+	@GameTest(maxTicks = 400)
+	public void totemSaveGrantsCheatedDeathAndBadge(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		LivesManager.setLives(p, 5, false);
+		p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+		whenLoaded(helper, p)
+				.thenExecute(() -> {
+					p.hurtServer(p.level(), fatal(p), 1000.0F);
+					isFalse(helper, p.isDeadOrDying(), "totem must save player");
+					isTrue(helper, p.getAdvancements().getOrStartProgress(holder(helper, "ninelives:cheated_death")).isDone(),
+							"totem save must grant ninelives:cheated_death");
+					isTrue(helper, LivesManager.data(p).unlockedBadges().contains(com.reystin.ninelives.core.Badge.CHEATED_DEATH.id),
+							"totem save must unlock cheated_death badge");
+				})
+				.thenSucceed();
+	}
+
+	/** Простой режим (OPTED_OUT): 20 HP, нет потери жизней, ванильное имя в Tab, передача запрещена. */
+	@GameTest
+	public void optedOutCompletelyDisablesMod(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		ServerPlayer other = player(helper);
+		LivesManager.setLives(p, 5, false);
+		LivesManager.setLives(other, 5, false);
+
+		LivesManager.setCompletionState(p, com.reystin.ninelives.core.CompletionState.OPTED_OUT);
+		com.reystin.ninelives.core.HealthEnforcer.enforce(p);
+
+		eq(helper, com.reystin.ninelives.core.CompletionState.OPTED_OUT, LivesManager.data(p).completion(), "state is OPTED_OUT");
+		eq(helper, 20.0, p.getAttribute(Attributes.MAX_HEALTH).getValue(), "opted-out health restored to 20.0");
+		eq(helper, p.getName().getString(), ServerMessages.tabName(p).getString(), "opted-out tabName is pure vanilla name");
+
+		LivesManager.onDeath(p);
+		eq(helper, 5, LivesManager.lives(p), "opted-out death must not spend lives");
+		isFalse(helper, LivesManager.data(p).eliminated(), "opted-out death must not eliminate");
+		eq(helper, -1, LivesManager.transfer(p, other, 1), "opted-out player cannot transfer lives");
+		eq(helper, -1, LivesManager.transfer(other, p, 1), "cannot transfer lives to opted-out player");
+		helper.succeed();
+	}
+
+	/** Мастер пол-сердца: 1.0 HP, +12% скорость и копание, ∞ жизни, Корона Мастера и Эгида Мастера. */
+	@GameTest
+	public void masterHalfHeartInfiniteLivesAegisAndBonuses(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		LivesManager.setLives(p, 1, false);
+		LivesManager.setCompletionState(p, com.reystin.ninelives.core.CompletionState.MASTER_HALF_HEART);
+		com.reystin.ninelives.core.HealthEnforcer.enforce(p);
+
+		eq(helper, 1.0, p.getAttribute(Attributes.MAX_HEALTH).getValue(), "master returns to pure 1.0 HP");
+		isTrue(helper, p.getAttribute(Attributes.MOVEMENT_SPEED)
+				.hasModifier(com.reystin.ninelives.core.HealthEnforcer.MASTER_SPEED_ID), "master +12% movement speed");
+		isTrue(helper, p.getAttribute(Attributes.BLOCK_BREAK_SPEED)
+				.hasModifier(com.reystin.ninelives.core.HealthEnforcer.MASTER_MINING_ID), "master +12% mining speed");
+		eq(helper, com.reystin.ninelives.core.Badge.TIER_100.id, LivesManager.data(p).activeBadge(), "master equips crown badge");
+		isTrue(helper, ServerMessages.tabName(p).getString().contains("♥∞"), "master tab shows ♥∞");
+
+		// Эгида Мастера поглощает первый обычный удар и ставит кулдаун 60с.
+		var hitSource = helper.getLevel().damageSources().wither();
+		isTrue(helper, LivesManager.tryAbsorbWithAegis(p, hitSource, 1.0F), "aegis absorbs first hit");
+		isTrue(helper, LivesManager.data(p).aegisReadyAt() > LivesManager.worldTick(helper.getLevel().getServer()),
+				"aegis enters 60s cooldown");
+		isFalse(helper, LivesManager.tryAbsorbWithAegis(p, hitSource, 1.0F), "aegis does not absorb while on cooldown");
+
+		// Смерть в Мастере не тратит жизни и не переводит в спектатор.
+		LivesManager.onDeath(p);
+		eq(helper, 1, LivesManager.lives(p), "master death does not decrement lives");
+		isFalse(helper, LivesManager.data(p).eliminated(), "master is never eliminated");
+		helper.succeed();
+	}
+
+	/** Передача жизни оживляемому наблюдателю открывает share_heart, second_wind и бейдж heartkeeper. */
+	@GameTest
+	public void transferReviveGrantsCustomAdvancementsAndHeartkeeper(GameTestHelper helper) {
+		ServerPlayer giver = player(helper);
+		ServerPlayer target = player(helper);
+		LivesManager.setLives(giver, 5, false);
+		LivesManager.setLives(target, 0, false);
+		LivesManager.eliminate(target);
+
+		int sent = LivesManager.transfer(giver, target, 1);
+		eq(helper, 1, sent, "transferred 1 life");
+		isTrue(helper, giver.getAdvancements().getOrStartProgress(holder(helper, "ninelives:share_heart")).isDone(),
+				"giver gets ninelives:share_heart");
+		isTrue(helper, giver.getAdvancements().getOrStartProgress(holder(helper, "ninelives:second_wind")).isDone(),
+				"giver gets ninelives:second_wind");
+		isTrue(helper, LivesManager.data(giver).unlockedBadges().contains(com.reystin.ninelives.core.Badge.HEARTKEEPER.id),
+				"giver unlocks heartkeeper badge");
+		helper.succeed();
+	}
+
+	/** Выбор бейджа проверяет разблокировку, обновляет Tab и корректно снимается через none/"". */
+	@GameTest
+	public void badgeSelectionValidatesUnlockStateAndUpdatesTab(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		LivesManager.setLives(p, 9, false);
+
+		isFalse(helper, LivesManager.setActiveBadge(p, com.reystin.ninelives.core.Badge.DRAGON_SLAYER.id),
+				"locked badge must be rejected");
+		isTrue(helper, com.reystin.ninelives.advancement.NineLivesAdvancements
+				.unlockBadge(p, com.reystin.ninelives.core.Badge.DRAGON_SLAYER), "unlocking dragon_slayer succeeds");
+		eq(helper, com.reystin.ninelives.core.Badge.DRAGON_SLAYER.id, LivesManager.data(p).activeBadge(),
+				"first unlocked badge auto-equips");
+		isTrue(helper, ServerMessages.tabName(p).getString().contains(com.reystin.ninelives.core.Badge.DRAGON_SLAYER.vanillaGlyph),
+				"vanilla tabName shows unlocked badge glyph");
+
+		isTrue(helper, LivesManager.setActiveBadge(p, "none"), "none clears active badge");
+		eq(helper, "", LivesManager.data(p).activeBadge(), "active badge cleared");
+		helper.succeed();
+	}
 }

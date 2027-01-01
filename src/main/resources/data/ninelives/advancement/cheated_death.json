@@ -1,0 +1,25 @@
+{
+  "parent": "ninelives:root",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.ninelives.cheated_death.description"
+    },
+    "frame": "goal",
+    "icon": {
+      "id": "minecraft:totem_of_undying"
+    },
+    "title": {
+      "translate": "advancements.ninelives.cheated_death.title"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

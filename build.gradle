@@ -83,6 +83,7 @@ def fabricModJson = tasks.register('fabricModJson') {
 	def outDir = layout.buildDirectory.dir('generated/fabricModJson')
 	outputs.dir(outDir)
 	inputs.property('variant', variant)
+	inputs.property('modVersion', modVersion)
 	doLast {
 		def entrypoints = [main: ["${modGroup}.${modId}.NineLives"]]
 		entrypoints.'fabric-gametest' = ["${modGroup}.${modId}.gametest.NineLivesGameTests"]

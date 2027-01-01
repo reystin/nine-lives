@@ -1,6 +1,9 @@
 package com.reystin.ninelives.client;
 
 import com.reystin.ninelives.NineLives;
+import com.reystin.ninelives.client.hud.Textures;
+import com.reystin.ninelives.client.ui.AdvancementJump;
+import com.reystin.ninelives.client.ui.CompletionChoiceScreen;
 import com.reystin.ninelives.client.ui.ConfigScreen;
 import com.reystin.ninelives.client.ui.DatapackDialogScreen;
 import com.reystin.ninelives.client.ui.LivesScreen;
@@ -12,6 +15,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
@@ -175,6 +179,10 @@ public final class Showcase {
 				if (tick >= 30) {
 					snap(mc, "ninelives_inventory_button");
 					mc.gui.setScreen(null);
+					// Показываем компактную HUD-анимацию над счётчиком жизней (вместо старых тостов).
+					ClientState.addHudFloat(Component.literal("+1"), 0xFFE39A, Textures.HEART_FULL_GOLD, null, 6000L);
+					ClientState.addHudFloat(Component.translatable("ninelives.hud.float.full_heart"),
+							0xFFE39A, Textures.HEART_FULL_GOLD, null, 6000L);
 					log("hud");
 					next();
 				}
@@ -184,7 +192,7 @@ public final class Showcase {
 					cleanOverlays(mc);
 					parkCursor(mc);
 				}
-				if (tick >= 25) {
+				if (tick >= 20) {
 					snap(mc, "ninelives_hud");
 					mc.gui.setScreen(new ModeSelectScreen(10, 50));
 					log("mode select");
@@ -196,7 +204,7 @@ public final class Showcase {
 					cleanOverlays(mc);
 					parkCursor(mc);
 				}
-				if (tick >= 30) {
+				if (tick >= 25) {
 					snap(mc, "ninelives_mode_select");
 					ClientState.downloadStage = PayloadTypes.DownloadProgressPayload.STAGE_DOWNLOADING;
 					ClientState.downloadPercent = 47;
@@ -210,7 +218,7 @@ public final class Showcase {
 					cleanOverlays(mc);
 					parkCursor(mc);
 				}
-				if (tick >= 30) {
+				if (tick >= 25) {
 					snap(mc, "ninelives_datapack_progress");
 					mc.gui.setScreen(new ConfigScreen(null));
 					log("config screen");
@@ -224,6 +232,30 @@ public final class Showcase {
 				}
 				if (tick >= 25) {
 					snap(mc, "ninelives_config");
+					mc.gui.setScreen(new CompletionChoiceScreen(112, 112));
+					log("completion choice screen");
+					next();
+				}
+			}
+			case 11 -> {
+				if (tick >= 8) {
+					cleanOverlays(mc);
+					parkCursor(mc);
+				}
+				if (tick >= 25) {
+					snap(mc, "ninelives_completion_choice");
+					AdvancementJump.jumpTo("minecraft:end/kill_dragon", null);
+					log("tree jump");
+					next();
+				}
+			}
+			case 12 -> {
+				if (tick >= 8) {
+					cleanOverlays(mc);
+					parkCursor(mc);
+				}
+				if (tick >= 24) {
+					snap(mc, "ninelives_tree_jump");
 					log("done, stopping");
 					mc.stop();
 				}

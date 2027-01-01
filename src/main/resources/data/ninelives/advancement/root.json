@@ -1,0 +1,26 @@
+{
+  "criteria": {
+    "joined": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "announce_to_chat": false,
+    "background": "minecraft:gui/advancements/backgrounds/nether",
+    "description": {
+      "translate": "advancements.ninelives.root.description"
+    },
+    "icon": {
+      "id": "minecraft:totem_of_undying"
+    },
+    "show_toast": false,
+    "title": {
+      "translate": "advancements.ninelives.root.title"
+    }
+  },
+  "requirements": [
+    [
+      "joined"
+    ]
+  ]
+}

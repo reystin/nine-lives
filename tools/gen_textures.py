@@ -497,6 +497,489 @@ def badge() -> Image.Image:
 
 
 # ---------------------------------------------------------------------------
+# 8 animated 9x9 pixel badges (4 frames stacked vertically -> 9x36)
+# ---------------------------------------------------------------------------
+
+def render_frames(frames: list[list[str]], palette: dict[str, tuple[int, int, int, int]]) -> Image.Image:
+    sheet = Image.new("RGBA", (9, 9 * len(frames)), (0, 0, 0, 0))
+    px = sheet.load()
+    for fi, rows in enumerate(frames):
+        y0 = fi * 9
+        for y, row in enumerate(rows):
+            for x, ch in enumerate(row):
+                if ch in palette:
+                    px[x, y0 + y] = palette[ch]
+    return sheet
+
+
+def badge_tier_20() -> Image.Image:
+    pal = {
+        "o": (46, 22, 10, 255),
+        "d": (144, 78, 34, 255),
+        "b": (214, 132, 64, 255),
+        "l": (248, 186, 114, 255),
+        "w": (255, 242, 206, 255),
+        "s": (255, 214, 138, 200),
+    }
+    frames = [
+        [
+            "...o.....",
+            "..olo....",
+            ".olwlo.s.",
+            "olwwblo..",
+            "olwbbdo..",
+            ".olbdo...",
+            ".s.odo...",
+            "....o....",
+            ".........",
+        ],
+        [
+            "....o....",
+            "...olo...",
+            "..olwlo..",
+            ".olwwblo.",
+            "olwwbbdo.",
+            ".olbbdo..",
+            "..obdo...",
+            "...oo..s.",
+            ".........",
+        ],
+        [
+            "....o..s.",
+            "...owo...",
+            "..olwlo..",
+            ".owwwblo.",
+            ".olwbbdo.",
+            "..obddo..",
+            ".s.odo...",
+            "....o....",
+            ".........",
+        ],
+        [
+            ".s..o....",
+            "...olo...",
+            "..olblo..",
+            ".olwwblo.",
+            "olwbbddo.",
+            ".olbbdo..",
+            "..obdo.s.",
+            "...oo....",
+            ".........",
+        ],
+    ]
+    return render_frames(frames, pal)
+
+
+def badge_tier_40() -> Image.Image:
+    pal = {
+        "o": (10, 44, 22, 255),
+        "d": (18, 116, 56, 255),
+        "g": (38, 196, 98, 255),
+        "l": (118, 246, 154, 255),
+        "w": (222, 255, 232, 255),
+    }
+    frames = [
+        [
+            "...ooo...",
+            "..olwlo..",
+            ".olwgggo.",
+            ".olgggdo.",
+            ".ogggddo.",
+            ".oggdddo.",
+            "..odddo..",
+            "...ooo...",
+            ".........",
+        ],
+        [
+            "...ooo...",
+            "..ollgo..",
+            ".olwgggo.",
+            ".oglwgdo.",
+            ".oggwddo.",
+            ".oggdddo.",
+            "..odddo..",
+            "...ooo...",
+            ".........",
+        ],
+        [
+            "...ooo...",
+            "..olggo..",
+            ".olggggo.",
+            ".ogglgdo.",
+            ".ogglwdo.",
+            ".oggdwdo.",
+            "..odddo..",
+            "...ooo...",
+            ".........",
+        ],
+        [
+            "...ooo...",
+            "..ollgo..",
+            ".ollgggo.",
+            ".oggggdo.",
+            ".ogggddo.",
+            ".oggdddo.",
+            "..odldo..",
+            "...ooo...",
+            ".........",
+        ],
+    ]
+    return render_frames(frames, pal)
+
+
+def badge_tier_60() -> Image.Image:
+    pal = {
+        "o": (38, 14, 62, 255),
+        "d": (106, 46, 168, 255),
+        "m": (168, 92, 242, 255),
+        "l": (218, 162, 255, 255),
+        "w": (250, 236, 255, 255),
+        "s": (235, 198, 255, 210),
+    }
+    frames = [
+        [
+            "....o..s.",
+            "...olo...",
+            ".o.owmo..",
+            "oloommdo.",
+            "olmmmdo..",
+            ".ommmddo.",
+            ".odmdddo.",
+            "..ooooo..",
+            ".........",
+        ],
+        [
+            "....o....",
+            "...owo...",
+            ".o.olmo..",
+            "owoommdo.",
+            "olmmmdo.s",
+            ".ommmddo.",
+            ".odmdddo.",
+            "..ooooo..",
+            ".........",
+        ],
+        [
+            ".s..o....",
+            "...olo...",
+            ".o.olmo..",
+            "oloomwdo.",
+            "olmmmdo..",
+            ".ommlddo.",
+            ".odmdddo.",
+            "..ooooo..",
+            ".........",
+        ],
+        [
+            "....o....",
+            "...olo.s.",
+            ".o.owmo..",
+            "oloommdo.",
+            "olwmmdo..",
+            ".ommmddo.",
+            "s.dmdddo.",
+            "..ooooo..",
+            ".........",
+        ],
+    ]
+    return render_frames(frames, pal)
+
+
+def badge_tier_80() -> Image.Image:
+    pal = {
+        "o": (62, 14, 8, 255),
+        "r": (196, 48, 18, 255),
+        "f": (246, 122, 28, 255),
+        "y": (255, 206, 64, 255),
+        "w": (255, 246, 186, 255),
+        "s": (255, 186, 64, 215),
+    }
+    frames = [
+        [
+            "....o....",
+            "...ofo.s.",
+            "..ofyo...",
+            ".orfyfo..",
+            ".ofwyfo..",
+            ".ofwyfro.",
+            "..rfyro..",
+            "...ooo...",
+            ".........",
+        ],
+        [
+            "...o..s..",
+            "...ofo...",
+            "..oryfo..",
+            ".ofwyfo..",
+            ".ofywyfo.",
+            ".orfyfro.",
+            "..rfyro..",
+            "...ooo...",
+            ".........",
+        ],
+        [
+            ".....o...",
+            ".s..ofo..",
+            "..ofyfo..",
+            ".orfwyfo.",
+            ".ofwyfro.",
+            ".orfyfo..",
+            "..rfyro..",
+            "...ooo...",
+            ".........",
+        ],
+        [
+            "....o....",
+            "...oyo...",
+            "..ofyro..",
+            ".ofwyfo.s",
+            ".ofwyfro.",
+            ".orfyro..",
+            "..rffro..",
+            "...ooo...",
+            ".........",
+        ],
+    ]
+    return render_frames(frames, pal)
+
+
+def badge_tier_100() -> Image.Image:
+    pal = {
+        "o": (44, 22, 8, 255),
+        "d": (152, 108, 32, 255),
+        "g": (224, 170, 62, 255),
+        "l": (255, 222, 126, 255),
+        "w": (255, 248, 214, 255),
+        "r": (224, 48, 72, 255),
+        "e": (58, 224, 134, 255),
+        "v": (108, 20, 38, 255),
+        "s": (255, 244, 196, 220),
+    }
+    frames = [
+        [
+            "....s....",
+            "o...o...o",
+            "ow.olo.go",
+            "olgwlggdo",
+            "olgrggedo",
+            "ogvvrvgdo",
+            ".odddddo.",
+            "..ooooo..",
+            ".........",
+        ],
+        [
+            ".........",
+            "o...o...o",
+            "ol.owo.go",
+            "olggwggdo",
+            "oggreggdo",
+            "ogvvrvgdo",
+            ".odddddo.",
+            "..ooooo..",
+            ".........",
+        ],
+        [
+            ".......s.",
+            "o...o...o",
+            "og.olo.wo",
+            "oggglggwo",
+            "oggrggedo",
+            "ogvvrvgdo",
+            ".odddddo.",
+            "..ooooo..",
+            ".........",
+        ],
+        [
+            ".s.......",
+            "o...o...o",
+            "ol.olo.lo",
+            "olgggggdo",
+            "oggrggedo",
+            "ogvvrvgdo",
+            ".odddddo.",
+            "..ooooo..",
+            ".........",
+        ],
+    ]
+    return render_frames(frames, pal)
+
+
+def badge_heartkeeper() -> Image.Image:
+    pal = {
+        "o": (56, 12, 24, 255),
+        "d": (146, 28, 56, 255),
+        "h": (228, 66, 108, 255),
+        "p": (255, 166, 196, 255),
+        "w": (255, 242, 208, 255),
+        "g": (236, 192, 98, 255),
+    }
+    frames = [
+        [
+            "w.......w",
+            "wg.o.o.gw",
+            ".gohohog.",
+            "..ophho..",
+            "..ohddo..",
+            "...odo...",
+            "....o....",
+            ".........",
+            ".........",
+        ],
+        [
+            ".........",
+            "wg.o.o.gw",
+            "wgohohogw",
+            ".gophhog.",
+            "..ohddo..",
+            "...odo...",
+            "....o....",
+            ".........",
+            ".........",
+        ],
+        [
+            ".........",
+            "...o.o...",
+            "wg.hoh.gw",
+            "wgophhogw",
+            ".gohddog.",
+            "...odo...",
+            "....o....",
+            ".........",
+            ".........",
+        ],
+        [
+            ".........",
+            "wg.o.o.gw",
+            "wgohohogw",
+            ".gophhog.",
+            "..ohddo..",
+            "...odo...",
+            "....o....",
+            ".........",
+            ".........",
+        ],
+    ]
+    return render_frames(frames, pal)
+
+
+def badge_dragon_slayer() -> Image.Image:
+    pal = {
+        "o": (16, 10, 22, 255),
+        "d": (38, 24, 52, 255),
+        "m": (72, 42, 98, 255),
+        "p": (182, 56, 226, 255),
+        "e": (244, 118, 255, 255),
+        "w": (255, 214, 255, 255),
+    }
+    frames = [
+        [
+            ".o.....o.",
+            ".mo...om.",
+            ".odooood.",
+            "odmdddmdo",
+            "odpdddpdo",
+            ".oddddmo.",
+            "..odddo..",
+            "...ooo...",
+            ".........",
+        ],
+        [
+            ".o.....o.",
+            ".mo...om.",
+            ".odooood.",
+            "odmdddmdo",
+            "odedddedo",
+            ".oddddmo.",
+            "..odddo..",
+            "...ooo...",
+            ".........",
+        ],
+        [
+            ".o.....o.",
+            ".mo...om.",
+            ".odooood.",
+            "odmdddmdo",
+            "odwedewdo",
+            ".oddddmo.",
+            "..odddo..",
+            "...ooo...",
+            ".........",
+        ],
+        [
+            ".o.....o.",
+            ".mo...om.",
+            ".odooood.",
+            "odmdddmdo",
+            "odedddedo",
+            ".oddddmo.",
+            "..odddo..",
+            "...ooo...",
+            ".........",
+        ],
+    ]
+    return render_frames(frames, pal)
+
+
+def badge_cheated_death() -> Image.Image:
+    pal = {
+        "o": (48, 32, 8, 255),
+        "d": (146, 106, 28, 255),
+        "g": (228, 178, 64, 255),
+        "l": (255, 232, 134, 255),
+        "e": (54, 236, 116, 255),
+        "w": (200, 255, 216, 255),
+        "s": (255, 234, 128, 215),
+    }
+    frames = [
+        [
+            "..ooooo.s",
+            ".olggldo.",
+            "oogeggeoo",
+            "olggggldo",
+            ".oogggoo.",
+            "..ogddo..",
+            "..odddo..",
+            "...ooo...",
+            ".........",
+        ],
+        [
+            "..ooooo..",
+            ".olggldo.",
+            "oogwggeoo",
+            "olggggldo",
+            ".oogggoos",
+            "..ogddo..",
+            ".s.dddo..",
+            "...ooo...",
+            ".........",
+        ],
+        [
+            "s.ooooo..",
+            ".olggldo.",
+            "oogeggwoo",
+            "olggggldo",
+            ".oogggoo.",
+            "..ogddo..",
+            "..odddo.s",
+            "...ooo...",
+            ".........",
+        ],
+        [
+            "..ooooo..",
+            ".olggldos",
+            "oogwgwwoo",
+            "olggggldo",
+            "s.ogggoo.",
+            "..ogddo..",
+            "..odddo..",
+            "...ooo...",
+            ".........",
+        ],
+    ]
+    return render_frames(frames, pal)
+
+
+# ---------------------------------------------------------------------------
 
 def main() -> None:
     assets: dict[str, Image.Image] = {}
@@ -521,6 +1004,14 @@ def main() -> None:
     assets["halo.png"] = halo()
     assets["icon_gear.png"] = icon_gear()
     assets["icon_shield.png"] = icon_shield()
+    assets["badge_tier_20.png"] = badge_tier_20()
+    assets["badge_tier_40.png"] = badge_tier_40()
+    assets["badge_tier_60.png"] = badge_tier_60()
+    assets["badge_tier_80.png"] = badge_tier_80()
+    assets["badge_tier_100.png"] = badge_tier_100()
+    assets["badge_heartkeeper.png"] = badge_heartkeeper()
+    assets["badge_dragon_slayer.png"] = badge_dragon_slayer()
+    assets["badge_cheated_death.png"] = badge_cheated_death()
 
     for name, image in assets.items():
         image.save(OUT / name)

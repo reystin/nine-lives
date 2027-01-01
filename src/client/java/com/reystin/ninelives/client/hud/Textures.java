@@ -43,6 +43,57 @@ public final class Textures {
 	public static final Identifier ICON_GEAR = tex("icon_gear.png");
 	public static final Identifier ICON_SHIELD = tex("icon_shield.png");
 
+	/** 8 анимированных пиксельных бейджей для Tab (9×36, 4 кадра 9×9 по вертикали). */
+	public static final Identifier BADGE_TIER_20 = tex("badge_tier_20.png");
+	public static final Identifier BADGE_TIER_40 = tex("badge_tier_40.png");
+	public static final Identifier BADGE_TIER_60 = tex("badge_tier_60.png");
+	public static final Identifier BADGE_TIER_80 = tex("badge_tier_80.png");
+	public static final Identifier BADGE_TIER_100 = tex("badge_tier_100.png");
+	public static final Identifier BADGE_HEARTKEEPER = tex("badge_heartkeeper.png");
+	public static final Identifier BADGE_DRAGON_SLAYER = tex("badge_dragon_slayer.png");
+	public static final Identifier BADGE_CHEATED_DEATH = tex("badge_cheated_death.png");
+
+	public static final int BADGE_ICON_SIZE = 9;
+	public static final int BADGE_FRAMES = 4;
+	public static final int BADGE_SHEET_H = BADGE_ICON_SIZE * BADGE_FRAMES;
+
+	private static final java.util.Map<String, Identifier> BADGE_TEXTURES = java.util.Map.of(
+			"tier_20", BADGE_TIER_20,
+			"tier_40", BADGE_TIER_40,
+			"tier_60", BADGE_TIER_60,
+			"tier_80", BADGE_TIER_80,
+			"tier_100", BADGE_TIER_100,
+			"heartkeeper", BADGE_HEARTKEEPER,
+			"dragon_slayer", BADGE_DRAGON_SLAYER,
+			"cheated_death", BADGE_CHEATED_DEATH
+	);
+
+	public static Identifier badgeTexture(String badgeId) {
+		if (badgeId == null || badgeId.isEmpty()) return null;
+		return BADGE_TEXTURES.get(badgeId);
+	}
+
+	/** Отрисовка 4-кадрового анимированного бейджа 9×9 в указанный квадрат size×size. */
+	public static void drawAnimatedBadge(GuiGraphicsExtractor g, String badgeId,
+			int x, int y, int size, boolean animate) {
+		Identifier tex = badgeTexture(badgeId);
+		if (tex == null) return;
+		int frame = animate ? (int) ((System.nanoTime() / 220_000_000L) % BADGE_FRAMES) : 0;
+		int v0 = frame * BADGE_ICON_SIZE;
+		region(g, tex, x, y, x + size, y + size, 0, v0, BADGE_ICON_SIZE, v0 + BADGE_ICON_SIZE,
+				BADGE_ICON_SIZE, BADGE_SHEET_H);
+	}
+
+	/** Отрисовка 4-кадрового бейджа с ARGB-тонированием (например, затемнение для закрытого бейджа). */
+	public static void drawAnimatedBadgeTinted(GuiGraphicsExtractor g, String badgeId,
+			int x, int y, int size, boolean animate, int argb) {
+		Identifier tex = badgeTexture(badgeId);
+		if (tex == null || ((argb >>> 24) & 0xFF) == 0) return;
+		int frame = animate ? (int) ((System.nanoTime() / 220_000_000L) % BADGE_FRAMES) : 0;
+		g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0f, frame * (float) BADGE_ICON_SIZE,
+				size, size, BADGE_ICON_SIZE, BADGE_ICON_SIZE, BADGE_ICON_SIZE, BADGE_SHEET_H, argb);
+	}
+
 	public static final int PANEL_TEX_SIZE = 24;
 	public static final int PANEL_BORDER = 8;
 	public static final int BUTTON_W = 96;

@@ -25,8 +25,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Хуки в игровые события: смерть, возрождение, вход/выход, урон, тик сервера
- * (кламп здоровья + защита + аура + синхронизация), приём C2S-пакетов.
+ * Хуки в игровые события: смерть, возрождение, вход/выход, урон (защита и
+ * Эгида Мастера), тик сервера (кламп здоровья + защита + аура + синхронизация),
+ * приём C2S-пакетов.
  */
 public final class CommonEvents {
 	/** Фаза AFTER_RESPAWN строго ПОСЛЕ fabric-data-attachment-api-v1 (DEFAULT_PHASE). */
@@ -66,10 +67,11 @@ public final class CommonEvents {
 		ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resources, success) -> {
 			if (success) {
 				AdvancementCounter.recalculateAll(server);
+				Net.broadcastBadges(server);
 			}
 		});
 
-		// ===== Тик сервера: кламп здоровья, защита, аура, синхронизация =====
+		// ===== Тик сервера: кламп здоровья, защита, аура, Эгида, синхронизация =====
 		ServerTickEvents.END_SERVER_TICK.register(CommonEvents::onEndTick);
 
 		// ===== Урон =====
@@ -99,11 +101,14 @@ public final class CommonEvents {
 			ServerPlayer player = handler.player;
 			LivesManager.onJoin(player);
 			AdvancementCounter.importExisting(player);
+			Net.broadcastBadges(server);
 			// Даём модовому клиенту до 20 тиков прислать HelloPayload до ванильных чат-промптов.
 			PENDING_VANILLA_PROMPTS.put(player.getUUID(), server.getTickCount() + 20);
 		});
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
-				PENDING_VANILLA_PROMPTS.remove(handler.player.getUUID()));
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+			PENDING_VANILLA_PROMPTS.remove(handler.player.getUUID());
+			Net.broadcastBadges(server);
+		});
 
 		// ===== C2S пакеты от клиентов с модом =====
 		ServerPlayNetworking.registerGlobalReceiver(PayloadTypes.HelloPayload.TYPE, (payload, context) -> {
@@ -111,6 +116,8 @@ public final class CommonEvents {
 			PENDING_VANILLA_PROMPTS.remove(player.getUUID());
 			player.setAttached(Attachments.MODDED_CLIENT, Boolean.TRUE);
 			Net.syncTo(player);
+			ServerMessages.updateTabName(player);
+			Net.broadcastBadges(NineLives.serverOf(player));
 			promptModeIfNotChosen(player);
 			BacapInstaller.ensureInstalled(NineLives.serverOf(player), player, BACAP_NOTIFIED);
 		});
@@ -123,7 +130,6 @@ public final class CommonEvents {
 				ServerMessages.chat(from, "ninelives.msg.player_offline");
 				return;
 			}
-			// transfer сам обновляет экраны обоих игроков.
 			LivesManager.transfer(from, to, payload.amount());
 		});
 		ServerPlayNetworking.registerGlobalReceiver(PayloadTypes.ModeSelectPayload.TYPE, (payload, context) -> {
@@ -131,10 +137,23 @@ public final class CommonEvents {
 			MinecraftServer server = NineLives.serverOf(player);
 			if (ServerMessages.isPrompter(player) && !ModeManager.isModeChosen(server)) {
 				Mode mode = payload.mode() == 1 ? Mode.BACAP : Mode.VANILLA;
-				// setMode синхронизирует клиентов; для BACAP сразу запускается авто-установка.
 				ModeManager.setMode(server, mode);
 				ServerMessages.broadcast("ninelives.msg.mode_selected", ServerMessages.tr(mode.translationKey()));
 			}
+		});
+		ServerPlayNetworking.registerGlobalReceiver(PayloadTypes.SelectBadgePayload.TYPE, (payload, context) -> {
+			ServerPlayer player = context.player();
+			if (LivesManager.setActiveBadge(player, payload.badgeId())) {
+				Net.sendIfModded(player, ScreenData.build(player));
+			}
+		});
+		ServerPlayNetworking.registerGlobalReceiver(PayloadTypes.CompletionChoicePayload.TYPE, (payload, context) -> {
+			ServerPlayer player = context.player();
+			if (!LivesManager.canSwitchMastery(player)) return;
+			CompletionState target = payload.choice() == 1
+					? CompletionState.MASTER_HALF_HEART
+					: CompletionState.OPTED_OUT;
+			LivesManager.setCompletionState(player, target);
 		});
 	}
 
@@ -145,9 +164,7 @@ public final class CommonEvents {
 	/** Открытие экрана «гасит» пульс кнопки инвентаря и обновляет данные. */
 	public static void handleOpenScreen(ServerPlayer player) {
 		if (LivesManager.data(player).newLifePulse()) {
-			player.modifyAttached(Attachments.PLAYER_DATA, d -> new PlayerData(
-					d.lives(), d.counted(), d.periodicVanilla(), d.periodicBacap(),
-					d.eliminated(), d.protectionUntil(), false));
+			player.modifyAttached(Attachments.PLAYER_DATA, d -> d.withNewLifePulse(false));
 		}
 		Net.sendIfModded(player, ScreenData.build(player));
 	}
@@ -173,24 +190,36 @@ public final class CommonEvents {
 		}
 
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-			// Жёсткий максимум здоровья.
+			// Жёсткий максимум здоровья (или ванильный возврат при OPTED_OUT).
 			HealthEnforcer.enforce(player);
 
-			// Защита после возрождения: обратный отсчёт + 3D-аура.
 			PlayerData data = player.getAttached(Attachments.PLAYER_DATA);
-			if (data != null && data.protectionUntil() > 0) {
-				long remainingTicks = data.protectionUntil() - worldTick;
-				if (data.eliminated() || remainingTicks <= 0) {
-					LivesManager.endProtection(player, false);
-				} else {
-					WorldEffects.tickProtectionAura(player, tick);
-					if (tick % 20 == 0) {
-						int seconds = (int) ((remainingTicks + 19) / 20);
-						if (isModded(player)) {
-							Net.syncTo(player);
-						} else {
-							ServerMessages.actionbar(player, "ninelives.hud.protection", seconds);
+			if (data != null && data.completion() != CompletionState.OPTED_OUT) {
+				// Защита после возрождения: обратный отсчёт + 3D-аура.
+				if (data.protectionUntil() > 0) {
+					long remainingTicks = data.protectionUntil() - worldTick;
+					if (data.eliminated() || remainingTicks <= 0) {
+						LivesManager.endProtection(player, false);
+					} else {
+						WorldEffects.tickProtectionAura(player, tick);
+						if (tick % 20 == 0) {
+							int seconds = (int) ((remainingTicks + 19) / 20);
+							if (isModded(player)) {
+								Net.syncTo(player);
+							} else {
+								ServerMessages.actionbar(player, "ninelives.hud.protection", seconds);
+							}
 						}
+					}
+				}
+
+				// Кулдаун Эгиды Мастера: тикаем синхронизацию раз в секунду до восстановления.
+				if (data.completion() == CompletionState.MASTER_HALF_HEART && data.aegisReadyAt() > 0) {
+					if (worldTick >= data.aegisReadyAt()) {
+						player.modifyAttached(Attachments.PLAYER_DATA, d -> d.withAegisReadyAt(0L));
+						Net.syncTo(player);
+					} else if (tick % 20 == 0 && isModded(player)) {
+						Net.syncTo(player);
 					}
 				}
 			}
@@ -210,10 +239,15 @@ public final class CommonEvents {
 	// Урон
 	// =====================================================================
 
-	/** Защита после возрождения: урон отменяется (кроме /kill и пустоты). */
+	/** Защита после возрождения и Эгида Мастера (кроме /kill и пустоты). */
 	private static boolean allowDamage(net.minecraft.world.entity.LivingEntity entity, DamageSource source, float amount) {
-		if (entity instanceof ServerPlayer player && LivesManager.isProtected(player)) {
-			return source.is(DamageTypeTags.BYPASSES_INVULNERABILITY);
+		if (entity instanceof ServerPlayer player) {
+			if (LivesManager.isProtected(player)) {
+				return source.is(DamageTypeTags.BYPASSES_INVULNERABILITY);
+			}
+			if (LivesManager.tryAbsorbWithAegis(player, source, amount)) {
+				return false;
+			}
 		}
 		return true;
 	}
@@ -236,7 +270,6 @@ public final class CommonEvents {
 		if (ModeManager.isModeChosen(NineLives.serverOf(player)) || !ServerMessages.isPrompter(player)) {
 			return;
 		}
-		// Хост одиночной игры может быть без OP — isPrompter это учитывает.
 		if (isModded(player)) {
 			Net.sendIfModded(player, new PayloadTypes.ModePromptPayload(
 					NineLives.config().advancementsPerLifeVanilla, NineLives.config().advancementsPerLifeBacap));

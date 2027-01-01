@@ -1,0 +1,25 @@
+{
+  "parent": "ninelives:progress_40",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.ninelives.progress_60.description"
+    },
+    "frame": "goal",
+    "icon": {
+      "id": "minecraft:amethyst_shard"
+    },
+    "title": {
+      "translate": "advancements.ninelives.progress_60.title"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

@@ -58,6 +58,7 @@ public final class ModeManager {
 				Net.sendIfModded(player, ScreenData.build(player));
 			}
 		}
+		Net.broadcastBadges(server);
 	}
 
 	public static int modeId(ServerPlayer player) {

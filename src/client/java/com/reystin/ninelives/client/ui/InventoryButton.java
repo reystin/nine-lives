@@ -14,9 +14,8 @@ import net.minecraft.network.chat.Component;
 
 /**
  * Кнопка «Nine Lives» в инвентаре: аккуратная бордово-золотая капсула
- * с сердцем и числом жизней рядом (ничего не перекрывает), привязанная
- * к верхнему правому краю окна инвентаря — динамически двигается вместе
- * с окном при открытии книги рецептов и не мешает эффектам зелий справа.
+ * с сердцем и числом жизней (или «∞» в режиме Мастера), привязанная
+ * к верхнему правому краю окна инвентаря. Полностью скрыта в простом режиме (OPTED_OUT).
  */
 public class InventoryButton extends AbstractWidget {
 	private static final int PILL_H = 18;
@@ -31,15 +30,16 @@ public class InventoryButton extends AbstractWidget {
 		this.minecraft = minecraft;
 	}
 
-	/** Добавить кнопку, привязанную к окну инвентаря. */
+	/** Добавить кнопку, привязанную к окну инвентаря (если мод не отключён для игрока). */
 	public static void addTo(InventoryScreen screen, Minecraft minecraft) {
+		if (ClientState.isModDisabled()) return;
 		InventoryButton btn = new InventoryButton(screen, minecraft, 0, 0);
 		btn.syncBounds(ClientState.sync);
 		net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen).add(btn);
 	}
 
 	private void syncBounds(PayloadTypes.SyncPayload sync) {
-		String text = sync != null ? String.valueOf(sync.lives()) : "9";
+		String text = ClientState.isMasterMode() ? "∞" : (sync != null ? String.valueOf(sync.lives()) : "9");
 		int textW = this.minecraft.font.width(text);
 		int pillW = Math.max(32, 6 + 9 + 4 + textW + 6);
 		this.setWidth(pillW);
@@ -53,7 +53,6 @@ public class InventoryButton extends AbstractWidget {
 		int bx = invLeft + invW - pillW;
 		int by = invTop - PILL_H - 3;
 		if (by < 4) {
-			// Если окно инвентаря упирается в верхний край экрана — прижимаем справа у верхнего угла.
 			bx = Math.min(this.parent.width - pillW - 4, invLeft + invW + 4);
 			by = Math.max(4, invTop);
 		}
@@ -63,10 +62,16 @@ public class InventoryButton extends AbstractWidget {
 
 	@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+		if (ClientState.isModDisabled()) {
+			this.visible = false;
+			this.active = false;
+			return;
+		}
 		PayloadTypes.SyncPayload sync = ClientState.sync;
 		if (sync == null) return;
 		syncBounds(sync);
 
+		boolean master = ClientState.isMasterMode();
 		NLClientConfig config = NLClientConfig.get();
 		boolean hovered = this.isHovered;
 		long now = System.nanoTime();
@@ -81,18 +86,17 @@ public class InventoryButton extends AbstractWidget {
 		}
 
 		float pulseScale = 1f;
-		if (sync.newLifePulse() && config.animations) {
+		if (!master && sync.newLifePulse() && config.animations) {
 			float t = (now % 950_000_000L) / 950_000_000f;
 			pulseScale = 1f + 0.16f * (float) Math.sin(t * Math.PI * 2);
 		}
 
-		// Бордово-золотая капсула.
-		Textures.hudPill(graphics, hovered || sync.newLifePulse(), this.getX(), this.getY(), this.width, this.height);
+		Textures.hudPill(graphics, hovered || master || sync.newLifePulse(),
+				this.getX(), this.getY(), this.width, this.height);
 
-		// Золотое свечение за сердцем, когда есть непросмотренная новая жизнь.
 		int heartCenterX = this.getX() + 10;
 		int heartCenterY = this.getY() + this.height / 2;
-		if (sync.newLifePulse() && config.particles) {
+		if ((master || sync.newLifePulse()) && config.particles) {
 			float glowPulse = config.animations
 					? (float) (0.55 + 0.45 * Math.sin(now / 180_000_000.0)) : 0.7f;
 			Textures.halo(graphics, heartCenterX, heartCenterY, 11,
@@ -103,24 +107,27 @@ public class InventoryButton extends AbstractWidget {
 		int hx = heartCenterX - size / 2;
 		int hy = heartCenterY - size / 2;
 		Textures.full(graphics,
-				sync.newLifePulse() ? Textures.HEART_FULL_GOLD
+				(master || sync.newLifePulse()) ? Textures.HEART_FULL_GOLD
 						: sync.eliminated() ? Textures.HEART_CRACKED : Textures.HEART_FULL,
 				hx, hy, size, size);
 
-		// Число жизней справа от сердца (никогда не перекрывает иконку).
-		String count = String.valueOf(sync.lives());
-		int color = sync.lives() <= 2 ? 0xFFFF6060
+		String count = master ? "∞" : String.valueOf(sync.lives());
+		int color = master ? 0xFFFFD980
+				: sync.lives() <= 2 ? 0xFFFF6060
 				: sync.newLifePulse() || sync.lives() >= 15 ? 0xFFFFD980 : 0xFFF5ECEF;
 		graphics.text(this.minecraft.font, count, this.getX() + 19, this.getY() + 5, color, true);
 
 		if (hovered) {
-			graphics.setTooltipForNextFrame(
-					Component.translatable("ninelives.inventory_button.tooltip", sync.lives()), mouseX, mouseY);
+			Component tip = master
+					? Component.translatable("ninelives.inventory_button.tooltip_master")
+					: Component.translatable("ninelives.inventory_button.tooltip", sync.lives());
+			graphics.setTooltipForNextFrame(tip, mouseX, mouseY);
 		}
 	}
 
 	@Override
 	public void onClick(net.minecraft.client.input.MouseButtonEvent event, boolean doubled) {
+		if (ClientState.isModDisabled()) return;
 		com.reystin.ninelives.client.NineLivesClient.openLivesScreen();
 	}
 
