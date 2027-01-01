@@ -26,6 +26,7 @@ import net.minecraft.util.Mth;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.Map;
 
 /**
@@ -44,6 +45,7 @@ public final class BetterAdvancementsCompat {
 
 	private static boolean reflectionChecked;
 	private static boolean reflectionReady;
+	private static boolean zoomWarned;
 	private static Class<?> baScreenClass;
 	private static Field fClientAdvancements;
 	private static Field fTabs;
@@ -118,6 +120,9 @@ public final class BetterAdvancementsCompat {
 			// Компактная бордово-золотая кнопка возврата в Nine Lives в правом верхнем углу.
 			TreeReturnButton btn = new TreeReturnButton(client, scaledWidth);
 			Screens.getWidgets(screen).add(btn);
+
+			// При закрытии древа сбрасываем незавершённый прыжок, чтобы не «уводить» камеру при следующем открытии.
+			ScreenEvents.remove(screen).register(s -> AdvancementJump.clear());
 
 			if (isBetter) {
 				ensureReflection();
@@ -230,7 +235,7 @@ public final class BetterAdvancementsCompat {
 
 			int insideW = fInternalWidth != null ? Math.max(120, fInternalWidth.getInt(screen) - BA_PADDING * 2) : screen.width - 98;
 			int insideH = fInternalHeight != null ? Math.max(80, fInternalHeight.getInt(screen) - BA_PADDING * 2) : screen.height - 88;
-			float zoom = fZoom != null ? Math.max(0.25f, fZoom.getFloat(null)) : 1.0f;
+			float zoom = readZoom(screen);
 
 			Identifier targetId = AdvancementJump.targetId();
 			Object targetWidget = null;
@@ -244,28 +249,36 @@ public final class BetterAdvancementsCompat {
 
 			int wx = fWidgetX.getInt(targetWidget);
 			int wy = fWidgetY.getInt(targetWidget);
-			double curX = fTabExactScrollX != null ? fTabExactScrollX.getDouble(tab) : fTabScrollX.getInt(tab);
-			double curY = fTabExactScrollY != null ? fTabExactScrollY.getDouble(tab) : fTabScrollY.getInt(tab);
-			if (fTabCentered != null) {
-				fTabCentered.setBoolean(tab, true);
-			}
 			double viewW = insideW / zoom;
 			double viewH = insideH / zoom;
+			boolean hasBoundsX = fTabMaxX != null && fTabMinX != null;
+			boolean hasBoundsY = fTabMaxY != null && fTabMinY != null;
+			int minX = hasBoundsX ? fTabMinX.getInt(tab) : 0;
+			int maxX = hasBoundsX ? fTabMaxX.getInt(tab) : 0;
+			int minY = hasBoundsY ? fTabMinY.getInt(tab) : 0;
+			int maxY = hasBoundsY ? fTabMaxY.getInt(tab) : 0;
+			double defaultX = hasBoundsX ? (viewW * 0.5 - (maxX + minX) * 0.5) : 0.0;
+			double defaultY = hasBoundsY ? (viewH * 0.5 - (maxY + minY) * 0.5) : 0.0;
+
+			boolean wasCentered = fTabCentered == null || fTabCentered.getBoolean(tab);
+			double curX;
+			double curY;
+			if (!wasCentered) {
+				curX = defaultX;
+				curY = defaultY;
+				if (fTabCentered != null) fTabCentered.setBoolean(tab, true);
+			} else {
+				curX = fTabExactScrollX != null ? fTabExactScrollX.getDouble(tab) : fTabScrollX.getInt(tab);
+				curY = fTabExactScrollY != null ? fTabExactScrollY.getDouble(tab) : fTabScrollY.getInt(tab);
+			}
+
 			double targetX = viewW * 0.5 - (wx + 16.0);
 			double targetY = viewH * 0.5 - (wy + 13.0);
-			if (fTabMaxX != null && fTabMinX != null) {
-				int maxX = fTabMaxX.getInt(tab);
-				int minX = fTabMinX.getInt(tab);
-				if (maxX - minX > viewW) {
-					targetX = Mth.clamp(targetX, -(maxX - viewW), -minX);
-				}
+			if (hasBoundsX) {
+				targetX = (maxX - minX > viewW) ? Mth.clamp(targetX, -(maxX - viewW), -minX) : defaultX;
 			}
-			if (fTabMaxY != null && fTabMinY != null) {
-				int maxY = fTabMaxY.getInt(tab);
-				int minY = fTabMinY.getInt(tab);
-				if (maxY - minY > viewH) {
-					targetY = Mth.clamp(targetY, -(maxY - viewH), -minY);
-				}
+			if (hasBoundsY) {
+				targetY = (maxY - minY > viewH) ? Mth.clamp(targetY, -(maxY - viewH), -minY) : defaultY;
 			}
 			AdvancementJump.initPanIfNeeded(curX, curY);
 			double ease = AdvancementJump.panEase();
@@ -276,6 +289,30 @@ public final class BetterAdvancementsCompat {
 			fTabScrollX.setInt(tab, Mth.floor(nx));
 			fTabScrollY.setInt(tab, Mth.floor(ny));
 		} catch (Throwable ignored) {
+		}
+	}
+
+	private static float readZoom(Screen screen) {
+		if (fZoom == null) return 1.0f;
+		try {
+			Object target = Modifier.isStatic(fZoom.getModifiers()) ? null : screen;
+			Class<?> type = fZoom.getType();
+			float val;
+			if (type == float.class) {
+				val = fZoom.getFloat(target);
+			} else if (type == double.class) {
+				val = (float) fZoom.getDouble(target);
+			} else {
+				Object raw = fZoom.get(target);
+				val = raw instanceof Number n ? n.floatValue() : 1.0f;
+			}
+			return Math.max(0.25f, val);
+		} catch (Throwable t) {
+			if (!zoomWarned) {
+				zoomWarned = true;
+				NineLives.LOGGER.debug("[Nine Lives] BetterAdvancements zoom read fallback: {}", t.toString());
+			}
+			return 1.0f;
 		}
 	}
 
@@ -290,7 +327,7 @@ public final class BetterAdvancementsCompat {
 
 			int insideW = fInternalWidth != null ? Math.max(120, fInternalWidth.getInt(screen) - BA_PADDING * 2) : screen.width - 98;
 			int insideH = fInternalHeight != null ? Math.max(80, fInternalHeight.getInt(screen) - BA_PADDING * 2) : screen.height - 88;
-			float zoom = fZoom != null ? Math.max(0.25f, fZoom.getFloat(null)) : 1.0f;
+			float zoom = readZoom(screen);
 
 			// Отрисовка золотых ♥ и 2.6-секундной подсветки поверх узлов Better Advancements.
 			int insideLeft = BA_SIDE + BA_PADDING;
@@ -378,7 +415,11 @@ public final class BetterAdvancementsCompat {
 
 		@Override
 		protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-			if (ClientState.isModDisabled()) return;
+			if (ClientState.isModDisabled()) {
+				this.visible = false;
+				this.active = false;
+				return;
+			}
 			boolean hovered = this.isHovered;
 			Textures.hudPill(graphics, hovered, this.getX(), this.getY(), this.width, this.height);
 			Textures.full(graphics,
@@ -390,7 +431,14 @@ public final class BetterAdvancementsCompat {
 
 		@Override
 		public void onClick(MouseButtonEvent event, boolean doubled) {
-			NineLivesClient.openLivesScreen();
+			if (ClientState.isModDisabled()) return;
+			Screen saved = AdvancementJump.takeReturnScreen();
+			if (saved != null) {
+				com.reystin.ninelives.client.ClientNet.requestScreenData();
+				mc.gui.setScreen(saved);
+			} else {
+				NineLivesClient.openLivesScreen();
+			}
 		}
 
 		@Override

@@ -102,6 +102,7 @@ public final class ClientState {
 			hudPopAtNanos = 0L;
 			hudFloats.clear();
 			flyingHearts.clear();
+			com.reystin.ninelives.client.ui.AdvancementJump.clear();
 			lastLives = payload.lives();
 			lastProgress = payload.progress();
 			lastEliminated = false;
@@ -146,7 +147,7 @@ public final class ClientState {
 			String badgeId, long durationMs) {
 		if (isModDisabled()) return;
 		hudFloats.removeIf(HudFloat::done);
-		while (hudFloats.size() >= 5) {
+		while (hudFloats.size() >= 4) {
 			hudFloats.remove(0);
 		}
 		hudFloats.add(new HudFloat(text, rgb & 0x00FFFFFF, iconTex, badgeId,
@@ -258,6 +259,7 @@ public final class ClientState {
 		tabBadges.clear();
 		tabStates.clear();
 		hardAdvancementIds.clear();
+		com.reystin.ninelives.client.ui.AdvancementJump.clear();
 		downloadStage = -1;
 		downloadPercent = 0;
 		awaitingScreenData = false;

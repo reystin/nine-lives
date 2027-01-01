@@ -262,7 +262,7 @@ public final class AdvancementCounter {
 		List<Candidate> candidates = new ArrayList<>();
 		for (AdvancementHolder holder : server.getAdvancements().getAllAdvancements()) {
 			if (!isCountable(holder.value())) continue;
-			if (!namespaceMatches(mode, holder.id())) continue;
+			if (!isModeNamespace(mode, holder.id())) continue;
 			AdvancementProgress progress = player.getAdvancements().getOrStartProgress(holder);
 			boolean done = progress.isDone();
 			if (done) continue; // ближайшие — только незавершённые

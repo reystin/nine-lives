@@ -148,6 +148,7 @@ public class CompletionChoiceScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
+		if (event.button() != 0) return super.mouseClicked(event, doubled);
 		double mx = event.x();
 		double my = event.y();
 		if (inside(mx, my, closeX, closeY, 14, 14)) {

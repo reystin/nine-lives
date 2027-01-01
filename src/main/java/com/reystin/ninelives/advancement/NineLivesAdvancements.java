@@ -209,13 +209,8 @@ public final class NineLivesAdvancements {
 		}
 	}
 
-	/** Показать игроку выбор режима после 100% достижений. */
+	/** Показать игроку выбор режима после 100% достижений (с учётом окна handshake). */
 	public static void promptCompletionChoice(ServerPlayer player, int done, int total) {
-		if (Net.isModded(player)) {
-			Net.sendIfModded(player, new PayloadTypes.CompletionPromptPayload(done, total));
-		} else {
-			ServerMessages.chat(player, "ninelives.msg.completion_prompt");
-			player.sendSystemMessage(Clickables.completionButtons());
-		}
+		com.reystin.ninelives.core.CommonEvents.queueCompletionPrompt(player, done, total);
 	}
 }

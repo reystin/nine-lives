@@ -55,9 +55,6 @@ public class LivesScreen extends Screen {
 	/** Dev-showcase: принудительная вкладка (0/1/2). Не используется в обычной работе. */
 	public static int debugTab = -1;
 
-	/** Сохранение вкладки, скролла и поиска при возврате из ConfigScreen. */
-	private boolean preserveStateOnInit;
-
 	// Анимация числа жизней.
 	private int shownLives = -1;
 	private int rollFrom;
@@ -119,14 +116,8 @@ public class LivesScreen extends Screen {
 		transferDialog = null;
 		particles.clear();
 		embers.clear();
-		if (preserveStateOnInit) {
-			preserveStateOnInit = false;
-		} else {
-			advScroll = 0;
-			playerScroll = 0;
-			searchQuery = "";
-			searchFocused = false;
-		}
+		// Сохраняем tab, advScroll, playerScroll и searchQuery при ресайзе окна,
+		// возврате из ConfigScreen и кнопке возврата из древа достижений.
 		if (debugTab >= 0) {
 			tab = Tab.values()[Math.min(debugTab, Tab.values().length - 1)];
 		}
@@ -1108,9 +1099,16 @@ public class LivesScreen extends Screen {
 			}
 			return true;
 		}
-		if (tab == Tab.ADVANCEMENTS && (searchFocused || !searchQuery.isEmpty())) {
+		if (tab == Tab.ADVANCEMENTS && searchFocused) {
 			if (event.key() == InputConstants.KEY_BACKSPACE && !searchQuery.isEmpty()) {
-				searchQuery = searchQuery.substring(0, searchQuery.length() - 1);
+				// Ctrl+Backspace удаляет слово целиком; обычный Backspace — 1 символ.
+				if ((event.modifiers() & 2) != 0) {
+					String trimmed = searchQuery.stripTrailing();
+					int lastSpace = trimmed.lastIndexOf(' ');
+					searchQuery = lastSpace >= 0 ? trimmed.substring(0, lastSpace + 1) : "";
+				} else {
+					searchQuery = searchQuery.substring(0, searchQuery.length() - 1);
+				}
 				advScroll = 0;
 				return true;
 			}
@@ -1118,15 +1116,12 @@ public class LivesScreen extends Screen {
 				if (!searchQuery.isEmpty()) {
 					searchQuery = "";
 					advScroll = 0;
-					searchFocused = false;
-					return true;
 				}
 				searchFocused = false;
-			}
-			// Пока фокус в поиске, клавиша O печатает букву «o», а не закрывает экран.
-			if (searchFocused && !event.isEscape()) {
 				return true;
 			}
+			// Пока фокус в поиске, клавиша O печатает букву «o», а не закрывает экран.
+			return true;
 		}
 		if (NineLivesClient.openScreenKey != null && NineLivesClient.openScreenKey.matches(event)) {
 			this.onClose();
@@ -1166,7 +1161,6 @@ public class LivesScreen extends Screen {
 			if (inside(mx, my, detailTreeBtnX, detailTreeBtnY, detailTreeBtnW, 17)) {
 				String id = selectedAdv.id();
 				selectedAdv = null;
-				preserveStateOnInit = true;
 				AdvancementJump.jumpTo(id, this);
 				return true;
 			}
@@ -1178,7 +1172,6 @@ public class LivesScreen extends Screen {
 		}
 
 		if (inside(mx, my, gearX, gearY, 14, 14)) {
-			preserveStateOnInit = true;
 			this.minecraft.gui.setScreen(new ConfigScreen(this));
 			return true;
 		}
@@ -1241,7 +1234,6 @@ public class LivesScreen extends Screen {
 							selectedAdv = hit.entry();
 						} else {
 							// ЛКМ — плавный переход в древо достижений (ванильное / Better Advancements).
-							preserveStateOnInit = true;
 							AdvancementJump.jumpTo(hit.entry().id(), this);
 						}
 						return true;

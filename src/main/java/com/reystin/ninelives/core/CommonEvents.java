@@ -40,8 +40,22 @@ public final class CommonEvents {
 	private static final Set<UUID> BACAP_NOTIFIED = new HashSet<>();
 	/** Ожидание handshake от вошедших игроков (20 тиков), чтобы не дублировать ванильный чат модовым клиентам. */
 	private static final Map<UUID, Integer> PENDING_VANILLA_PROMPTS = new HashMap<>();
+	/** Отложенный промпт выбора на 100% (пока не пришёл HelloPayload или не истекли 20 тиков). */
+	private static final Map<UUID, int[]> PENDING_COMPLETION_PROMPTS = new HashMap<>();
 
 	private CommonEvents() {
+	}
+
+	/** Поставить промпт 100% в очередь до завершения handshake или отправить сразу, если тип клиента уже известен. */
+	public static void queueCompletionPrompt(ServerPlayer player, int done, int total) {
+		if (isModded(player)) {
+			Net.sendIfModded(player, new PayloadTypes.CompletionPromptPayload(done, total));
+		} else if (PENDING_VANILLA_PROMPTS.containsKey(player.getUUID())) {
+			PENDING_COMPLETION_PROMPTS.put(player.getUUID(), new int[]{done, total});
+		} else {
+			ServerMessages.chat(player, "ninelives.msg.completion_prompt");
+			player.sendSystemMessage(com.reystin.ninelives.command.Clickables.completionButtons());
+		}
 	}
 
 	/** Сбросить кэш показанных промптов режима (после /ninelives mode clear). */
@@ -55,12 +69,14 @@ public final class CommonEvents {
 			MODE_PROMPTED.clear();
 			BACAP_NOTIFIED.clear();
 			PENDING_VANILLA_PROMPTS.clear();
+			PENDING_COMPLETION_PROMPTS.clear();
 			BacapInstaller.resetSession();
 		});
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			MODE_PROMPTED.clear();
 			BACAP_NOTIFIED.clear();
 			PENDING_VANILLA_PROMPTS.clear();
+			PENDING_COMPLETION_PROMPTS.clear();
 			NineLives.setServer(null);
 		});
 		// После перезагрузки датапаков (например, после установки BACAP) пересчитать прогресс.
@@ -99,14 +115,15 @@ public final class CommonEvents {
 		// ===== Вход и выход игрока =====
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
 			ServerPlayer player = handler.player;
+			// Регистрируем окно handshake ДО importExisting, чтобы 100%-промпт дождался HelloPayload.
+			PENDING_VANILLA_PROMPTS.put(player.getUUID(), server.getTickCount() + 20);
 			LivesManager.onJoin(player);
 			AdvancementCounter.importExisting(player);
 			Net.broadcastBadges(server);
-			// Даём модовому клиенту до 20 тиков прислать HelloPayload до ванильных чат-промптов.
-			PENDING_VANILLA_PROMPTS.put(player.getUUID(), server.getTickCount() + 20);
 		});
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			PENDING_VANILLA_PROMPTS.remove(handler.player.getUUID());
+			PENDING_COMPLETION_PROMPTS.remove(handler.player.getUUID());
 			Net.broadcastBadges(server);
 		});
 
@@ -117,8 +134,14 @@ public final class CommonEvents {
 			player.setAttached(Attachments.MODDED_CLIENT, Boolean.TRUE);
 			Net.syncTo(player);
 			ServerMessages.updateTabName(player);
+			ServerMessages.refreshAllTabNamesFor(player);
 			Net.broadcastBadges(NineLives.serverOf(player));
 			promptModeIfNotChosen(player);
+			int[] pendingCompletion = PENDING_COMPLETION_PROMPTS.remove(player.getUUID());
+			if (pendingCompletion != null) {
+				Net.sendIfModded(player, new PayloadTypes.CompletionPromptPayload(
+						pendingCompletion[0], pendingCompletion[1]));
+			}
 			BacapInstaller.ensureInstalled(NineLives.serverOf(player), player, BACAP_NOTIFIED);
 		});
 		ServerPlayNetworking.registerGlobalReceiver(PayloadTypes.OpenScreenPayload.TYPE, (payload, context) ->
@@ -149,6 +172,7 @@ public final class CommonEvents {
 		});
 		ServerPlayNetworking.registerGlobalReceiver(PayloadTypes.CompletionChoicePayload.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();
+			if (payload.choice() != 0 && payload.choice() != 1) return;
 			if (!LivesManager.canSwitchMastery(player)) return;
 			CompletionState target = payload.choice() == 1
 					? CompletionState.MASTER_HALF_HEART
@@ -181,8 +205,13 @@ public final class CommonEvents {
 				if (tick >= entry.getValue()) {
 					it.remove();
 					ServerPlayer p = server.getPlayerList().getPlayer(entry.getKey());
+					int[] pendingCompletion = PENDING_COMPLETION_PROMPTS.remove(entry.getKey());
 					if (p != null && !isModded(p)) {
 						promptModeIfNotChosen(p);
+						if (pendingCompletion != null) {
+							ServerMessages.chat(p, "ninelives.msg.completion_prompt");
+							p.sendSystemMessage(com.reystin.ninelives.command.Clickables.completionButtons());
+						}
 						BacapInstaller.ensureInstalled(server, p, BACAP_NOTIFIED);
 					}
 				}

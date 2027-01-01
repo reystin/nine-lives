@@ -48,13 +48,22 @@ public final class ServerMessages {
 		player.connection.send(new ClientboundSetTitleTextPacket(tr(titleKey)));
 	}
 
+	/** Локальный контекст зрителя при сборке ClientboundPlayerInfoUpdatePacket. */
+	private static final ThreadLocal<Boolean> TAB_VIEWER_MODDED = new ThreadLocal<>();
+
 	/**
 	 * Tab: имя в списке игроков — «♥12 · ★45 Ник». Используются глифы,
 	 * которые есть в шрифте Minecraft (★ U+2605, а не эмодзи ⭐).
-	 * Наблюдатель показывается серым с фактическим числом жизней: оператор
-	 * может быть в спектаторе и с жизнями, а выбывший — с нулём.
+	 * Для ванильных зрителей добавляется Unicode-глиф бейджа; для модовых —
+	 * компактный отступ под анимированный 9×9 спрайт в PlayerTabOverlayMixin.
 	 */
 	public static Component tabName(ServerPlayer player) {
+		Boolean viewerModded = TAB_VIEWER_MODDED.get();
+		return tabName(player, viewerModded != null && viewerModded);
+	}
+
+	/** Явная сборка Tab-имени для конкретного типа зрителя (модовый vs ванильный). */
+	public static Component tabName(ServerPlayer player, boolean viewerModded) {
 		PlayerData data = player.getAttached(Attachments.PLAYER_DATA);
 		if (data == null) return player.getName();
 		CompletionState state = data.completion();
@@ -94,12 +103,9 @@ public final class ServerMessages {
 					.append(player.getName().copy().withStyle(ChatFormatting.WHITE));
 		}
 		if (badge != null) {
-			// Для ванильных клиентов показываем аккуратный глиф; на клиенте с модом
-			// слева от иконки пинга дополнительно рисуется анимированный 9×9 пиксельный бейдж.
-			if (!Net.isModded(player)) {
+			if (!viewerModded) {
 				out.append(Component.literal(" " + badge.vanillaGlyph).withStyle(badge.vanillaColor));
 			} else {
-				// Резервируем компактное место под анимированный спрайт 9×9 слева от пинга.
 				out.append(Component.literal("   "));
 			}
 		}
@@ -140,14 +146,43 @@ public final class ServerMessages {
 		return host || operator;
 	}
 
-	/** Обновить имя в Tab у всех, кто видит игрока (включая его самого). */
+	/** Обновить имя в Tab у всех зрителей с учётом того, модовый ли конкретный зритель. */
 	public static void updateTabName(ServerPlayer player) {
 		var server = NineLives.serverOf(player);
 		if (server == null) return;
-		var packet = new ClientboundPlayerInfoUpdatePacket(
-				ClientboundPlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME, player);
+		var players = server.getPlayerList().getPlayers();
+		if (players.isEmpty()) return;
+
+		ClientboundPlayerInfoUpdatePacket vanillaPacket = null;
+		ClientboundPlayerInfoUpdatePacket moddedPacket = null;
+		for (ServerPlayer viewer : players) {
+			if (Net.isModded(viewer)) {
+				if (moddedPacket == null) moddedPacket = buildTabPacket(player, true);
+				viewer.connection.send(moddedPacket);
+			} else {
+				if (vanillaPacket == null) vanillaPacket = buildTabPacket(player, false);
+				viewer.connection.send(vanillaPacket);
+			}
+		}
+	}
+
+	/** Обновить Tab-имена всех онлайн-игроков для конкретного зрителя (вызывается после handshake). */
+	public static void refreshAllTabNamesFor(ServerPlayer viewer) {
+		var server = NineLives.serverOf(viewer);
+		if (server == null) return;
+		boolean modded = Net.isModded(viewer);
 		for (ServerPlayer other : server.getPlayerList().getPlayers()) {
-			other.connection.send(packet);
+			viewer.connection.send(buildTabPacket(other, modded));
+		}
+	}
+
+	private static ClientboundPlayerInfoUpdatePacket buildTabPacket(ServerPlayer target, boolean viewerModded) {
+		TAB_VIEWER_MODDED.set(viewerModded);
+		try {
+			return new ClientboundPlayerInfoUpdatePacket(
+					ClientboundPlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME, target);
+		} finally {
+			TAB_VIEWER_MODDED.remove();
 		}
 	}
 

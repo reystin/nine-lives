@@ -100,7 +100,7 @@ def fabricModJson = tasks.register('fabricModJson') {
 			id          : modId,
 			version     : modVersion,
 			name        : 'Nine Lives',
-			description : 'Everyone has one heart. Earn more lives through advancements and share them with friends.',
+			description : 'Everyone starts with half a heart. Earn more lives through advancements and share them with friends.',
 			authors     : ['reystin'],
 			license     : 'MIT',
 			icon        : "assets/${modId}/icon.png",

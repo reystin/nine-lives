@@ -32,9 +32,17 @@ public final class ClientNet {
 		ClientPlayNetworking.registerGlobalReceiver(PayloadTypes.SyncPayload.TYPE, (payload, context) ->
 				Minecraft.getInstance().execute(() -> {
 					ClientState.onSync(payload);
+					Minecraft mc = Minecraft.getInstance();
+					if (ClientState.isModDisabled()) {
+						pendingModePrompt = null;
+						pendingCompletionPrompt = null;
+						if (mc.gui.screen() instanceof com.reystin.ninelives.client.ui.LivesScreen
+								|| mc.gui.screen() instanceof CompletionChoiceScreen) {
+							mc.gui.setScreen(null);
+						}
+					}
 					if (payload.mode() >= 0) {
 						pendingModePrompt = null;
-						Minecraft mc = Minecraft.getInstance();
 						if (mc.gui.screen() instanceof ModeSelectScreen) {
 							mc.gui.setScreen(null);
 						}
@@ -110,6 +118,7 @@ public final class ClientNet {
 
 	/** Показать отложенный запрос/прогресс, когда закрыт текущий экран. */
 	private static void showPendingPrompts() {
+		if (ClientState.isModDisabled()) return;
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.gui.screen() != null) return;
 		if (pendingModePrompt != null) {

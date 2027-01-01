@@ -20,6 +20,7 @@ public final class AdvancementJump {
 	private static final long HIGHLIGHT_DURATION_NANOS = 2_600_000_000L;
 
 	private static Identifier targetId;
+	private static Screen returnScreen;
 	private static boolean tabSwitched;
 	private static boolean panInitialized;
 	private static boolean panCancelled;
@@ -41,6 +42,7 @@ public final class AdvancementJump {
 
 		long now = System.nanoTime();
 		targetId = id;
+		returnScreen = returnTo instanceof LivesScreen ? returnTo : null;
 		tabSwitched = false;
 		panInitialized = false;
 		panCancelled = false;
@@ -53,6 +55,13 @@ public final class AdvancementJump {
 		}
 		mc.gui.setScreen(tree);
 		return true;
+	}
+
+	/** Вернуть сохранённый экран LivesScreen (если переход был из него) и очистить состояние прыжка. */
+	public static Screen takeReturnScreen() {
+		Screen s = returnScreen;
+		clear();
+		return s;
 	}
 
 	public static Identifier targetId() {
@@ -107,6 +116,7 @@ public final class AdvancementJump {
 
 	public static void clear() {
 		targetId = null;
+		returnScreen = null;
 		tabSwitched = false;
 		panInitialized = false;
 		panCancelled = false;

@@ -213,13 +213,14 @@ public final class HudElements {
 		}
 
 		int topCol = showProtection ? 0xCC7FE8FF : 0xCCFFD980;
+		int bottomCol = showProtection ? 0x993E96B8 : 0x999C7228;
 		int sideCol = showProtection ? 0xAA5CC4E6 : 0xAAD9A441;
 		int barCol = showProtection ? 0xEE7FE8FF : 0xEEFFD980;
 		int textCol = showProtection ? 0xFFB8F4FF : 0xFFFFE7A4;
 
 		graphics.fill(x, y, x + pillW, y + pillH, 0xCC0D1822);
 		graphics.fill(x, y, x + pillW, y + 1, topCol);
-		graphics.fill(x, y + pillH - 1, x + pillW, y + pillH, 0x993E96B8);
+		graphics.fill(x, y + pillH - 1, x + pillW, y + pillH, bottomCol);
 		graphics.fill(x, y, x + 1, y + pillH, sideCol);
 		graphics.fill(x + pillW - 1, y, x + pillW, y + pillH, sideCol);
 

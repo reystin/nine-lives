@@ -878,4 +878,136 @@ public class NineLivesGameTests {
 		eq(helper, "", LivesManager.data(p).activeBadge(), "active badge cleared");
 		helper.succeed();
 	}
+
+	/** Старые playerdata-сохранения 1.0.0/1.1.0 (7 полей) десериализуются с безопасными дефолтами 1.2.0. */
+	@GameTest
+	public void legacyPlayerDataCodecMigration(GameTestHelper helper) {
+		com.google.gson.JsonObject json = new com.google.gson.JsonObject();
+		json.addProperty("lives", 14);
+		com.google.gson.JsonArray counted = new com.google.gson.JsonArray();
+		counted.add("minecraft:story/root");
+		json.add("counted", counted);
+		json.addProperty("periodic_vanilla", 7);
+		json.addProperty("periodic_bacap", 2);
+		json.addProperty("eliminated", false);
+		json.addProperty("protection_until", 0L);
+		json.addProperty("new_life_pulse", true);
+
+		var parsed = PlayerData.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
+		eq(helper, 14, parsed.lives(), "legacy lives preserved");
+		eq(helper, 7, parsed.periodicVanilla(), "legacy periodicVanilla preserved");
+		eq(helper, com.reystin.ninelives.core.CompletionState.ACTIVE, parsed.completion(), "defaults to ACTIVE");
+		isFalse(helper, parsed.fullHeartUnlocked(), "defaults fullHeartUnlocked=false");
+		isFalse(helper, parsed.completionPrompted(), "defaults completionPrompted=false");
+		eq(helper, "", parsed.activeBadge(), "defaults activeBadge empty");
+		eq(helper, 0, parsed.unlockedBadges().size(), "defaults unlockedBadges empty");
+		eq(helper, 0L, parsed.aegisReadyAt(), "defaults aegisReadyAt=0");
+		helper.succeed();
+	}
+
+	/** В простом режиме (OPTED_OUT) новые достижения не начисляют жизни и не меняют счётчики. */
+	@GameTest
+	public void optedOutIgnoresAdvancementAwards(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		ModeManager.setMode(helper.getLevel().getServer(), com.reystin.ninelives.core.Mode.VANILLA);
+		LivesManager.setLives(p, 5, false);
+		LivesManager.setCompletionState(p, com.reystin.ninelives.core.CompletionState.OPTED_OUT);
+
+		AdvancementHolder dragon = holder(helper, "minecraft:end/kill_dragon");
+		awardAllCriteria(p, dragon);
+
+		eq(helper, 5, LivesManager.lives(p), "opted-out player must not gain lives from advancements");
+		isFalse(helper, LivesManager.data(p).counted().contains("minecraft:end/kill_dragon"),
+				"opted-out player must not record counted advancements");
+		isFalse(helper, LivesManager.data(p).unlockedBadges().contains(com.reystin.ninelives.core.Badge.DRAGON_SLAYER.id),
+				"opted-out player must not unlock badges");
+		helper.succeed();
+	}
+
+	/** Возврат из MASTER_HALF_HEART в ACTIVE снимает +12% модификаторы и возвращает 2.0 HP при 50%. */
+	@GameTest
+	public void masterToActiveRemovesModifiersAndRestoresHealthCap(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		LivesManager.setLives(p, 9, false);
+		p.modifyAttached(Attachments.PLAYER_DATA, d -> d.withFullHeartUnlocked(true));
+		LivesManager.setCompletionState(p, com.reystin.ninelives.core.CompletionState.MASTER_HALF_HEART);
+		com.reystin.ninelives.core.HealthEnforcer.enforce(p);
+		eq(helper, 1.0, p.getAttribute(Attributes.MAX_HEALTH).getValue(), "master is 1.0 HP");
+		isTrue(helper, p.getAttribute(Attributes.MOVEMENT_SPEED)
+				.hasModifier(com.reystin.ninelives.core.HealthEnforcer.MASTER_SPEED_ID), "master has speed bonus");
+
+		LivesManager.setCompletionState(p, com.reystin.ninelives.core.CompletionState.ACTIVE);
+		com.reystin.ninelives.core.HealthEnforcer.enforce(p);
+		eq(helper, 2.0, p.getAttribute(Attributes.MAX_HEALTH).getValue(), "active restores 2.0 HP when fullHeartUnlocked");
+		isFalse(helper, p.getAttribute(Attributes.MOVEMENT_SPEED)
+				.hasModifier(com.reystin.ninelives.core.HealthEnforcer.MASTER_SPEED_ID), "speed bonus removed");
+		isFalse(helper, p.getAttribute(Attributes.BLOCK_BREAK_SPEED)
+				.hasModifier(com.reystin.ninelives.core.HealthEnforcer.MASTER_MINING_ID), "mining bonus removed");
+		helper.succeed();
+	}
+
+	/** Эгида Мастера пропускает урон пустоты (/kill) и сбрасывает кулдаун при возрождении. */
+	@GameTest
+	public void aegisBypassedByVoidAndResetOnRespawn(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		LivesManager.setCompletionState(p, com.reystin.ninelives.core.CompletionState.MASTER_HALF_HEART);
+
+		var voidSource = helper.getLevel().damageSources().fellOutOfWorld();
+		isFalse(helper, LivesManager.tryAbsorbWithAegis(p, voidSource, 10.0F),
+				"void / BYPASSES_INVULNERABILITY must bypass Aegis");
+		eq(helper, 0L, LivesManager.data(p).aegisReadyAt(), "void damage must not consume Aegis cooldown");
+
+		isTrue(helper, LivesManager.tryAbsorbWithAegis(p, helper.getLevel().damageSources().wither(), 1.0F),
+				"normal hit triggers Aegis cooldown");
+		isTrue(helper, LivesManager.data(p).aegisReadyAt() > 0L, "cooldown active");
+
+		LivesManager.onRespawn(p);
+		eq(helper, 0L, LivesManager.data(p).aegisReadyAt(), "respawn resets Aegis cooldown");
+		helper.succeed();
+	}
+
+	/** В смешанном мультиплеере Tab зависит от ЗРИТЕЛЯ: ванильный видит глиф, модовый — отступ под спрайт. */
+	@GameTest
+	public void tabNamePerViewerModdedVsVanilla(GameTestHelper helper) {
+		ServerPlayer target = player(helper);
+		LivesManager.setLives(target, 9, false);
+		com.reystin.ninelives.advancement.NineLivesAdvancements
+				.unlockBadge(target, com.reystin.ninelives.core.Badge.TIER_100);
+		// Даже если сам target модовый, ванильный зритель ДОЛЖЕН видеть глиф короны.
+		target.setAttached(Attachments.MODDED_CLIENT, Boolean.TRUE);
+
+		String forVanilla = ServerMessages.tabName(target, false).getString();
+		String forModded = ServerMessages.tabName(target, true).getString();
+		isTrue(helper, forVanilla.contains(com.reystin.ninelives.core.Badge.TIER_100.vanillaGlyph),
+				"vanilla viewer must see badge Unicode glyph even for modded target");
+		isFalse(helper, forModded.contains(com.reystin.ninelives.core.Badge.TIER_100.vanillaGlyph),
+				"modded viewer must not see duplicate Unicode glyph");
+		isTrue(helper, forModded.endsWith("   "),
+				"modded viewer receives 3-space reservation for animated 9x9 sprite");
+		helper.succeed();
+	}
+
+	/** На 100% достижений промпт выбора выставляется ровно один раз (идемпотентно). */
+	@GameTest
+	public void completionPromptFiresOnceAtHundredPercent(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		MinecraftServer server = helper.getLevel().getServer();
+		ModeManager.setMode(server, com.reystin.ninelives.core.Mode.VANILLA);
+		LivesManager.setLives(p, 9, false);
+
+		for (AdvancementHolder h : server.getAdvancements().getAllAdvancements()) {
+			if (AdvancementCounter.isCountable(h.value())
+					&& AdvancementCounter.isModeNamespace(com.reystin.ninelives.core.Mode.VANILLA, h.id())) {
+				awardAllCriteria(p, h);
+			}
+		}
+		com.reystin.ninelives.advancement.NineLivesAdvancements.evaluateMilestones(p);
+		isTrue(helper, LivesManager.data(p).completionPrompted(), "100% sets completionPrompted");
+		isTrue(helper, LivesManager.data(p).unlockedBadges().contains(com.reystin.ninelives.core.Badge.TIER_100.id),
+				"100% unlocks tier_100 crown");
+		isTrue(helper, p.getAdvancements().getOrStartProgress(holder(helper, "ninelives:progress_100")).isDone(),
+				"100% grants ninelives:progress_100");
+		isTrue(helper, LivesManager.canSwitchMastery(p), "player can switch mastery after 100%");
+		helper.succeed();
+	}
 }
