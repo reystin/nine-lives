@@ -44,6 +44,7 @@ public final class ModeManager {
 	/** Сбросить выбор режима (снова действует defaultMode, хост сможет выбрать). */
 	public static void clearMode(MinecraftServer server) {
 		WorldStateHolder.get(server).setMode(null);
+		CommonEvents.clearModePrompts();
 		com.reystin.ninelives.advancement.AdvancementCounter.recalculateAll(server);
 		refreshClients(server);
 		NineLives.LOGGER.info("[Nine Lives] mode choice cleared");
@@ -57,6 +58,7 @@ public final class ModeManager {
 				Net.sendIfModded(player, ScreenData.build(player));
 			}
 		}
+		Net.broadcastBadges(server);
 	}
 
 	public static int modeId(ServerPlayer player) {

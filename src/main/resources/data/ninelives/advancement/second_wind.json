@@ -1,0 +1,25 @@
+{
+  "parent": "ninelives:share_heart",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.ninelives.second_wind.description"
+    },
+    "frame": "goal",
+    "icon": {
+      "id": "minecraft:enchanted_golden_apple"
+    },
+    "title": {
+      "translate": "advancements.ninelives.second_wind.title"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

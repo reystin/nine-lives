@@ -1,6 +1,5 @@
 package com.reystin.ninelives.command;
 
-import com.reystin.ninelives.core.Mode;
 import com.reystin.ninelives.core.ServerMessages;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
@@ -8,7 +7,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
 /**
- * Кликабельные сообщения для ванильных клиентов: выбор режима.
+ * Кликабельные сообщения для ванильных клиентов: выбор режима и выбор при 100%.
  * Клик подставляет команду в чат (SUGGEST_COMMAND) — игроку остаётся
  * нажать Enter, это безопаснее мгновенного исполнения.
  */
@@ -21,6 +20,13 @@ public final class Clickables {
 		return button("ninelives.mode.vanilla", "/ninelives mode vanilla", ChatFormatting.GREEN)
 				.append(Component.literal("  ").withStyle(ChatFormatting.RESET))
 				.append(button("ninelives.mode.bc", "/ninelives mode bc", ChatFormatting.GOLD));
+	}
+
+	/** Кнопки выбора при 100% достижений: [Отключить мод] [Мастер пол-сердца]. */
+	public static Component completionButtons() {
+		return button("ninelives.cmd.completion_btn_off", "/ninelives mastery off", ChatFormatting.GREEN)
+				.append(Component.literal("  ").withStyle(ChatFormatting.RESET))
+				.append(button("ninelives.cmd.completion_btn_master", "/ninelives mastery master", ChatFormatting.GOLD));
 	}
 
 	/** Кнопка «дать жизнь» в выводе /ninelives info (подставляет команду в чат). */

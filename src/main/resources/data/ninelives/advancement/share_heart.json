@@ -1,0 +1,25 @@
+{
+  "parent": "ninelives:root",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.ninelives.share_heart.description"
+    },
+    "frame": "task",
+    "icon": {
+      "id": "minecraft:golden_apple"
+    },
+    "title": {
+      "translate": "advancements.ninelives.share_heart.title"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

@@ -2,12 +2,14 @@ package com.reystin.ninelives.advancement;
 
 import com.reystin.ninelives.NineLives;
 import com.reystin.ninelives.core.Attachments;
+import com.reystin.ninelives.core.CompletionState;
 import com.reystin.ninelives.core.LivesManager;
 import com.reystin.ninelives.core.Mode;
 import com.reystin.ninelives.core.ModeManager;
 import com.reystin.ninelives.core.Net;
 import com.reystin.ninelives.core.PlayerData;
 import com.reystin.ninelives.core.ServerMessages;
+import com.reystin.ninelives.core.WorldEffects;
 import com.reystin.ninelives.net.PayloadTypes;
 import net.minecraft.advancements.Advancement;
 import net.minecraft.advancements.AdvancementHolder;
@@ -50,37 +52,44 @@ public final class AdvancementCounter {
 	public static void onAward(ServerPlayer player, AdvancementHolder holder) {
 		Advancement advancement = holder.value();
 		if (!isCountable(advancement)) return;
+		PlayerData data = LivesManager.data(player);
+		if (data.completion() == CompletionState.OPTED_OUT) return;
+
 		MinecraftServer server = NineLives.serverOf(player);
 		Mode mode = ModeManager.effectiveMode(server);
 		Identifier id = holder.id();
 
-		PlayerData data = LivesManager.data(player);
 		String idStr = id.toString();
 		if (data.counted().contains(idStr)) {
-			// Уже засчитано ранее (revoke + получить снова — жизнь не удваивается).
+			// Уже засчитано ранее (жизнь не удваивается), но вехи/100% всё равно переоцениваем
+			// (например, после revoke + повторного получения достижений).
+			if (!NineLives.MOD_ID.equals(id.getNamespace())) {
+				NineLivesAdvancements.evaluateMilestones(player);
+			}
 			return;
 		}
 		if (!namespaceMatches(mode, id)) {
-			// В режиме BACAP учитывается только пространство имён датапака и наоборот.
+			// Учитываются достижения активного режима и собственные достижения ninelives:*.
 			return;
 		}
 
 		Set<String> counted = new HashSet<>(data.counted());
 		counted.add(idStr);
+		boolean master = data.completion() == CompletionState.MASTER_HALF_HEART;
 		boolean superChallenge = mode == Mode.BACAP && isSuperChallenge(server, holder);
 		boolean hard = mode == Mode.VANILLA && NineLives.config().hardAdvancements.contains(idStr);
-		boolean bonusLife = superChallenge || hard;
+		boolean bonusLife = !master && (superChallenge || hard);
 
 		int perLife = Math.max(1, mode.advancementsPerLife(NineLives.config()));
 		int periodic = (mode == Mode.BACAP ? data.periodicBacap() : data.periodicVanilla()) + 1;
-		boolean periodicLife = periodic % perLife == 0;
+		boolean periodicLife = !master && (periodic % perLife == 0);
 		int gained = (bonusLife ? 1 : 0) + (periodicLife ? 1 : 0);
+		int livesBefore = data.lives();
 
-		player.modifyAttached(Attachments.PLAYER_DATA, d -> new PlayerData(
-				d.lives(), counted,
+		player.modifyAttached(Attachments.PLAYER_DATA, d -> d.withAdvancementProgress(
+				counted,
 				mode == Mode.BACAP ? d.periodicVanilla() : periodic,
 				mode == Mode.BACAP ? periodic : d.periodicBacap(),
-				d.eliminated(), d.protectionUntil(),
 				d.newLifePulse() || gained > 0));
 
 		if (gained > 0) {
@@ -92,23 +101,58 @@ public final class AdvancementCounter {
 			if (periodicLife) {
 				ServerMessages.chat(player, "ninelives.msg.life_gained_progress", perLife, lives);
 			}
-			Net.sendIfModded(player, new PayloadTypes.LifeEventPayload(0, java.util.Optional.of(idStr)));
+			WorldEffects.onLifeGained(player, bonusLife);
+			Net.sendIfModded(player, new PayloadTypes.LifeEventPayload(
+					PayloadTypes.LifeEventPayload.KIND_GAINED,
+					java.util.Optional.of(idStr),
+					entryTitle(holder),
+					gained));
 			ServerMessages.notifySound(player, SoundEvents.PLAYER_LEVELUP, 0.8f, 1.4f);
 			NineLives.LOGGER.info("[Nine Lives] {} earned {} life(s) from {} ({}; periodic={})",
 					player.nameAndId().name(), gained, idStr,
 					superChallenge ? "super challenge" : hard ? "hard advancement" : "advancement",
 					periodicLife);
+			// Заработал жизнь, оставаясь на последней (1) жизни → «На волоске».
+			if (livesBefore == 1) {
+				NineLivesAdvancements.onTotemSave(player);
+			}
+		} else {
+			ServerMessages.updateTabName(player);
+			Net.syncTo(player);
 		}
-		ServerMessages.updateTabName(player);
-		Net.syncTo(player);
+		// Проверяем вехи 20/40/60/80/100%, бонус 50% (1❤) и бейджи (только для достижений режима).
+		if (!NineLives.MOD_ID.equals(id.getNamespace())) {
+			NineLivesAdvancements.evaluateMilestones(player);
+		}
 	}
 
-	/** Namespace достижений, который учитывается в режиме. */
-	public static boolean namespaceMatches(Mode mode, Identifier id) {
+	/** Строго namespace активного режима (без ninelives:* — используется для знаменателя %). */
+	public static boolean isModeNamespace(Mode mode, Identifier id) {
 		if (mode == Mode.BACAP) {
 			return NineLives.config().bacapNamespaces.contains(id.getNamespace());
 		}
 		return "minecraft".equals(id.getNamespace());
+	}
+
+	/** Namespace достижений, который засчитывается в счётчик (активный режим + ninelives:*). */
+	public static boolean namespaceMatches(Mode mode, Identifier id) {
+		return isModeNamespace(mode, id) || NineLives.MOD_ID.equals(id.getNamespace());
+	}
+
+	/** Все ID хард-достижений / супер-челленджей текущего режима (для значков ♥ в дереве). */
+	public static Set<String> collectHardIds(MinecraftServer server) {
+		Mode mode = ModeManager.effectiveMode(server);
+		Set<String> ids = new HashSet<>();
+		if (mode == Mode.BACAP) {
+			for (AdvancementHolder holder : server.getAdvancements().getAllAdvancements()) {
+				if (isCountable(holder.value()) && isSuperChallenge(server, holder)) {
+					ids.add(holder.id().toString());
+				}
+			}
+		} else {
+			ids.addAll(NineLives.config().hardAdvancements);
+		}
+		return ids;
 	}
 
 	// =====================================================================
@@ -121,14 +165,16 @@ public final class AdvancementCounter {
 	 * засчитанных достижений.
 	 */
 	public static int importExisting(ServerPlayer player) {
+		PlayerData data = LivesManager.data(player);
+		if (data.completion() == CompletionState.OPTED_OUT) return 0;
 		MinecraftServer server = NineLives.serverOf(player);
 		Mode mode = ModeManager.effectiveMode(server);
-		PlayerData data = LivesManager.data(player);
+		boolean master = data.completion() == CompletionState.MASTER_HALF_HEART;
 		Set<String> counted = new HashSet<>(data.counted());
 		int periodicVanilla = data.periodicVanilla();
 		int periodicBacap = data.periodicBacap();
 		int imported = 0;
-		int livesBefore = data.lives();
+		int bonusLives = 0;
 
 		for (AdvancementHolder holder : server.getAdvancements().getAllAdvancements()) {
 			Identifier id = holder.id();
@@ -141,13 +187,13 @@ public final class AdvancementCounter {
 			counted.add(id.toString());
 			if (mode == Mode.BACAP) {
 				periodicBacap++;
-				if (isSuperChallenge(server, holder)) {
-					LivesManager.setLives(player, LivesManager.lives(player) + 1, false);
+				if (!master && isSuperChallenge(server, holder)) {
+					bonusLives++;
 				}
 			} else {
 				periodicVanilla++;
-				if (NineLives.config().hardAdvancements.contains(id.toString())) {
-					LivesManager.setLives(player, LivesManager.lives(player) + 1, false);
+				if (!master && NineLives.config().hardAdvancements.contains(id.toString())) {
+					bonusLives++;
 				}
 			}
 			imported++;
@@ -159,19 +205,21 @@ public final class AdvancementCounter {
 			int livesFromPeriodic = periodic / perLife;
 			int oldPeriodic = mode == Mode.BACAP ? data.periodicBacap() : data.periodicVanilla();
 			int oldLives = oldPeriodic / perLife;
-			if (livesFromPeriodic > oldLives) {
-				LivesManager.setLives(player, LivesManager.lives(player) + (livesFromPeriodic - oldLives), false);
-			}
+			int totalGained = master ? 0 : (bonusLives + Math.max(0, livesFromPeriodic - oldLives));
 			final int fPv = periodicVanilla;
 			final int fPb = periodicBacap;
-			final boolean pulse = LivesManager.lives(player) > livesBefore;
-			player.modifyAttached(Attachments.PLAYER_DATA, d -> new PlayerData(
-					d.lives(), counted, fPv, fPb, d.eliminated(), d.protectionUntil(),
-					d.newLifePulse() || pulse));
+			final boolean pulse = totalGained > 0;
+			player.modifyAttached(Attachments.PLAYER_DATA, d -> d.withAdvancementProgress(
+					counted, fPv, fPb, d.newLifePulse() || pulse));
+			if (totalGained > 0) {
+				LivesManager.setLives(player, LivesManager.lives(player) + totalGained, false);
+			} else {
+				Net.syncTo(player);
+				ServerMessages.updateTabName(player);
+			}
 			ServerMessages.chat(player, "ninelives.msg.imported", imported);
-			Net.syncTo(player);
-			ServerMessages.updateTabName(player);
 		}
+		NineLivesAdvancements.evaluateMilestones(player);
 		return imported;
 	}
 
@@ -218,7 +266,7 @@ public final class AdvancementCounter {
 		List<Candidate> candidates = new ArrayList<>();
 		for (AdvancementHolder holder : server.getAdvancements().getAllAdvancements()) {
 			if (!isCountable(holder.value())) continue;
-			if (!namespaceMatches(mode, holder.id())) continue;
+			if (!isModeNamespace(mode, holder.id())) continue;
 			AdvancementProgress progress = player.getAdvancements().getOrStartProgress(holder);
 			boolean done = progress.isDone();
 			if (done) continue; // ближайшие — только незавершённые
@@ -251,21 +299,32 @@ public final class AdvancementCounter {
 		if (mode == Mode.BACAP) {
 			for (AdvancementHolder holder : server.getAdvancements().getAllAdvancements()) {
 				if (isSuperChallenge(server, holder) && isCountable(holder.value())) {
-					boolean done = player.getAdvancements().getOrStartProgress(holder).isDone();
-					result.add(entry(holder, done, done ? 100 : 0));
+					AdvancementProgress progress = player.getAdvancements().getOrStartProgress(holder);
+					boolean done = progress.isDone();
+					int percent = done ? 100 : progressPercent(progress);
+					result.add(entry(holder, done, percent));
 				}
 			}
+			// Сначала незавершённые с прогрессом по убыванию %, затем остальные незавершённые по алфавиту, затем выполненные.
+			result.sort((a, b) -> {
+				if (a.done() != b.done()) return a.done() ? 1 : -1;
+				if (!a.done() && a.percent() != b.percent()) return Integer.compare(b.percent(), a.percent());
+				return a.title().getString().compareToIgnoreCase(b.title().getString());
+			});
 		} else {
 			for (String idStr : NineLives.config().hardAdvancements) {
-				AdvancementHolder holder = server.getAdvancements().get(Identifier.parse(idStr));
-				boolean done = holder != null && player.getAdvancements().getOrStartProgress(holder).isDone();
+				Identifier parsed = idStr != null ? Identifier.tryParse(idStr) : null;
+				AdvancementHolder holder = parsed != null ? server.getAdvancements().get(parsed) : null;
 				AdvancementProgress progress = holder != null
 						? player.getAdvancements().getOrStartProgress(holder) : null;
+				boolean done = progress != null && progress.isDone();
 				int percent = done ? 100 : progress == null ? 0 : progressPercent(progress);
 				result.add(holder != null
 						? entry(holder, done, percent)
 						: new PayloadTypes.ScreenDataPayload.AdvEntry(
-								idStr, Component.literal(idStr), Component.empty(), false, 0));
+								idStr != null ? idStr : "",
+								Component.literal(idStr != null ? idStr : "?"),
+								Component.empty(), false, 0));
 			}
 		}
 		return result;

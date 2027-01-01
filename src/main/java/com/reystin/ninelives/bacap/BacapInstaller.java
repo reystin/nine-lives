@@ -63,7 +63,7 @@ public final class BacapInstaller {
 
 	private static final int MAX_REDIRECTS = 5;
 	private static final long MAX_SIZE = 64L * 1024 * 1024;
-	private static final String USER_AGENT = "ninelives-mod/1.0 (Minecraft Fabric mod)";
+	private static final String USER_AGENT = "ninelives-mod/1.1 (Minecraft Fabric mod)";
 
 	private static final HttpClient HTTP = HttpClient.newBuilder()
 			.connectTimeout(Duration.ofSeconds(15))
@@ -81,32 +81,9 @@ public final class BacapInstaller {
 	// Детект
 	// =====================================================================
 
-	/** Есть ли BACAP в мире: ищем namespace датапака внутри zip'ов datapacks. */
+	/** Есть ли BACAP в мире: ищем namespace датапака внутри zip'ов или папок datapacks. */
 	public static boolean isPackPresent(MinecraftServer server) {
-		Path datapacks = server.getWorldPath(LevelResource.DATAPACK_DIR);
-		if (!Files.isDirectory(datapacks)) return false;
-		try (var files = Files.list(datapacks)) {
-			for (Path file : files.toList()) {
-				String name = file.getFileName().toString();
-				if (Files.isDirectory(file)) {
-					for (String ns : NineLives.config().bacapNamespaces) {
-						if (Files.isDirectory(file.resolve("data").resolve(ns))) {
-							return true;
-						}
-					}
-					continue;
-				}
-				if (!name.toLowerCase().endsWith(".zip")) continue;
-				try (ZipFile zip = new ZipFile(file.toFile())) {
-					if (zipHasNamespace(zip)) return true;
-				} catch (IOException ignored) {
-					// Битый zip не считается установленным паком.
-				}
-			}
-		} catch (IOException e) {
-			NineLives.LOGGER.error("[Nine Lives] failed to scan datapacks", e);
-		}
-		return false;
+		return findPackFileName(server) != null;
 	}
 
 	private static boolean zipHasNamespace(ZipFile zip) {
@@ -132,12 +109,85 @@ public final class BacapInstaller {
 		AUTO_ATTEMPTED.set(false);
 	}
 
-	/** Вызывается при активации режима BACAP: сразу установить пак, если его нет. */
+	/** Вызывается при активации режима BACAP: сразу установить пак, если его нет (или включить отключённый). */
 	public static void onModeActivated(MinecraftServer server) {
-		if (isPackPresent(server)) return;
+		String existingPack = findPackFileName(server);
+		if (existingPack != null) {
+			enablePackIfDisabled(server, existingPack);
+			return;
+		}
 		AUTO_ATTEMPTED.set(true);
 		notifyAutoStart(server);
 		startInstall(server, null);
+	}
+
+	/** Имя файла/папки BACAP в world/datapacks, либо null если не найден. */
+	private static String findPackFileName(MinecraftServer server) {
+		Path datapacks = server.getWorldPath(LevelResource.DATAPACK_DIR);
+		if (!Files.isDirectory(datapacks)) return null;
+		try (var files = Files.list(datapacks)) {
+			for (Path file : files.toList()) {
+				String name = file.getFileName().toString();
+				if (Files.isDirectory(file)) {
+					for (String ns : NineLives.config().bacapNamespaces) {
+						if (Files.isDirectory(file.resolve("data").resolve(ns))) {
+							return name;
+						}
+					}
+					continue;
+				}
+				if (!name.toLowerCase().endsWith(".zip")) continue;
+				try (ZipFile zip = new ZipFile(file.toFile())) {
+					if (zipHasNamespace(zip)) return name;
+				} catch (IOException ignored) {
+				}
+			}
+		} catch (IOException e) {
+			NineLives.LOGGER.error("[Nine Lives] failed to scan datapacks", e);
+		}
+		return null;
+	}
+
+	private static void enablePackIfDisabled(MinecraftServer server, String fileName) {
+		String packId = "file/" + fileName;
+		var repo = server.getPackRepository();
+		repo.reload();
+		if (!repo.getSelectedIds().contains(packId) && repo.isAvailable(packId)) {
+			enablePack(server, fileName);
+		}
+	}
+
+	/**
+	 * Пересканировать datapacks, включить пак напрямую через {@link net.minecraft.server.packs.repository.PackRepository}
+	 * и перезагрузить ресурсы без хрупких строковых команд. Возвращает false, если пак недоступен или reload упал.
+	 */
+	public static CompletableFuture<Boolean> enablePack(MinecraftServer server, String fileName) {
+		if (fileName == null || fileName.isBlank()) {
+			return CompletableFuture.completedFuture(false);
+		}
+		String packId = "file/" + fileName;
+		var repo = server.getPackRepository();
+		repo.reload();
+		if (!repo.isAvailable(packId)) {
+			NineLives.LOGGER.error("[Nine Lives] datapack {} not found in PackRepository after reload", packId);
+			return CompletableFuture.completedFuture(false);
+		}
+		List<String> selected = new ArrayList<>(repo.getSelectedIds());
+		if (!selected.contains(packId)) {
+			selected.add(packId);
+		}
+		repo.setSelected(selected);
+		if (!repo.getSelectedIds().contains(packId)) {
+			NineLives.LOGGER.error("[Nine Lives] failed to select datapack {}", packId);
+			return CompletableFuture.completedFuture(false);
+		}
+		return server.reloadResources(repo.getSelectedIds()).handle((ignored, ex) -> {
+			if (ex != null) {
+				NineLives.LOGGER.error("[Nine Lives] failed to reload resources after enabling {}", packId, ex);
+				return false;
+			}
+			return repo.getSelectedIds().contains(packId);
+		});
 	}
 
 	/**
@@ -337,18 +387,12 @@ public final class BacapInstaller {
 
 			final String installedFile = fileName;
 			final String installedVersion = resolved.version;
-			server.execute(() -> {
-				try {
-					// Явно включаем пак: новый zip в world/datapacks сам не активируется.
-					String packId = "file/" + installedFile;
-					server.getCommands().performPrefixedCommand(
-							server.createCommandSourceStack(), "datapack enable \"" + packId + "\"");
-					server.getCommands().performPrefixedCommand(
-							server.createCommandSourceStack(), "reload");
-				} catch (Exception e) {
-					NineLives.LOGGER.error("[Nine Lives] failed to enable/reload BACAP", e);
+			server.execute(() -> enablePack(server, installedFile).thenAccept(enabled -> server.execute(() -> {
+				if (!enabled) {
+					fail(server, "ninelives.bacap.fail_download", "enable/reload failed for " + installedFile);
+					return;
 				}
-				AdvancementCounter.recalculateAll(server); // дублирует reload-хук, но не вредит
+				AdvancementCounter.recalculateAll(server);
 				ModeManager.refreshClients(server);
 				notifyPrompters(server, player -> {
 					ServerMessages.chat(player, "ninelives.bacap.installed", installedVersion);
@@ -356,7 +400,7 @@ public final class BacapInstaller {
 							PayloadTypes.DownloadProgressPayload.STAGE_DONE, 100, "", ""));
 				});
 				NineLives.LOGGER.info("[Nine Lives] BACAP {} installed as {}", installedVersion, installedFile);
-			});
+			})));
 		} catch (Exception e) {
 			if (temp != null) {
 				try {
@@ -401,6 +445,7 @@ public final class BacapInstaller {
 			long expected = resolved.size > 0 ? resolved.size : contentLength > 0 ? contentLength : 1L;
 			long total = 0;
 			int lastPercent = -1;
+			int nextVanillaMilestone = 25;
 			try (InputStream in = response.body(); var out = Files.newOutputStream(temp)) {
 				byte[] buffer = new byte[8192];
 				int read;
@@ -410,9 +455,17 @@ public final class BacapInstaller {
 					out.write(buffer, 0, read);
 					digest.update(buffer, 0, read);
 					int percent = (int) Math.min(100, total * 100 / expected);
-					if (percent >= lastPercent + 10 && percent < 100) {
+					boolean hitMilestone = nextVanillaMilestone <= 75 && percent >= nextVanillaMilestone;
+					if (hitMilestone) {
+						int milestone = nextVanillaMilestone;
+						while (nextVanillaMilestone <= 75 && percent >= nextVanillaMilestone) {
+							nextVanillaMilestone += 25;
+						}
 						lastPercent = percent;
-						report(server, PayloadTypes.DownloadProgressPayload.STAGE_DOWNLOADING, percent, "");
+						reportDownload(server, percent, milestone);
+					} else if (percent >= lastPercent + 5 && percent < 100) {
+						lastPercent = percent;
+						reportDownload(server, percent, -1);
 					}
 				}
 			}
@@ -461,15 +514,23 @@ public final class BacapInstaller {
 		};
 	}
 
+	/** Прогресс скачивания: плавный экран (мод) и вехи 25/50/75% в action bar (ваниль). */
+	private static void reportDownload(MinecraftServer server, int percent, int vanillaMilestone) {
+		server.execute(() -> notifyPrompters(server, player -> {
+			Net.sendIfModded(player, new PayloadTypes.DownloadProgressPayload(
+					PayloadTypes.DownloadProgressPayload.STAGE_DOWNLOADING, percent, "", ""));
+			if (vanillaMilestone > 0 && !Net.isModded(player)) {
+				ServerMessages.actionbar(player, "ninelives.bacap.downloading", vanillaMilestone);
+			}
+		}));
+	}
+
 	/** Прогресс: экран (полная версия) и action bar (серверная). */
 	private static void report(MinecraftServer server, int stage, int percent, String errorKey) {
 		server.execute(() -> notifyPrompters(server, player -> {
 			Net.sendIfModded(player, new PayloadTypes.DownloadProgressPayload(stage, percent, errorKey, ""));
-			if (stage == PayloadTypes.DownloadProgressPayload.STAGE_DOWNLOADING
-					&& (percent == 25 || percent == 50 || percent == 75)) {
-				ServerMessages.actionbar(player, "ninelives.bacap.downloading", percent);
-			} else if (stage == PayloadTypes.DownloadProgressPayload.STAGE_VERIFYING
-					|| stage == PayloadTypes.DownloadProgressPayload.STAGE_ENABLING) {
+			if (!Net.isModded(player) && (stage == PayloadTypes.DownloadProgressPayload.STAGE_VERIFYING
+					|| stage == PayloadTypes.DownloadProgressPayload.STAGE_ENABLING)) {
 				ServerMessages.actionbar(player, "ninelives.bacap.install_progress");
 			}
 		}));
@@ -484,13 +545,19 @@ public final class BacapInstaller {
 		}
 	}
 
-	/** Кликабельная ссылка на страницу ручной установки. */
+	/** Кликабельная ссылка на страницу ручной установки (с безопасным fallback URI). */
 	private static Component manualLink() {
+		URI target;
+		try {
+			target = URI.create(NineLives.config().bacapManualUrl);
+		} catch (Exception e) {
+			target = URI.create("https://modrinth.com/datapack/blazeandcaves-advancements-pack");
+		}
+		final URI safeUri = target;
 		return Component.literal("[" + com.reystin.ninelives.config.L10n.fallback("ninelives.bacap.manual_link") + "]")
 				.withStyle(s -> s.withColor(net.minecraft.ChatFormatting.AQUA)
 						.withUnderlined(true)
-						.withClickEvent(new net.minecraft.network.chat.ClickEvent.OpenUrl(
-								java.net.URI.create(NineLives.config().bacapManualUrl))));
+						.withClickEvent(new net.minecraft.network.chat.ClickEvent.OpenUrl(safeUri)));
 	}
 
 	/** Хост из белого списка конфига; только https. */

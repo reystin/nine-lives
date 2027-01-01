@@ -1,0 +1,42 @@
+name: Feature request
+description: Suggest a new mechanic, 3D badge, effect, or quality-of-life improvement
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea for **Nine Lives**? Describe what you'd like to see and how it fits the half-heart survival flow.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Core lives & half-heart rules
+        - 3D overhead badges & effects
+        - UI, HUD & Advancements tree
+        - Server-only / Vanilla client support
+        - Commands & configuration
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or goal
+      description: What feels missing or could be better?
+      placeholder: "When playing multiplayer, I want..."
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How should it work from a player's or server admin's perspective?
+      placeholder: "Add a toggle / badge / command that..."
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Extra context or mockups
+      description: Optional screenshots, sketches, or compatibility notes (e.g. BACAP, Mod Menu, Better Advancements).

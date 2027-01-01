@@ -1,0 +1,25 @@
+{
+  "parent": "ninelives:root",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.ninelives.progress_20.description"
+    },
+    "frame": "task",
+    "icon": {
+      "id": "minecraft:copper_ingot"
+    },
+    "title": {
+      "translate": "advancements.ninelives.progress_20.title"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

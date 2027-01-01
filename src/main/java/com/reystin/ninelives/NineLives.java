@@ -1,6 +1,5 @@
 package com.reystin.ninelives;
 
-import com.reystin.ninelives.bacap.BacapInstaller;
 import com.reystin.ninelives.command.NinelivesCommand;
 import com.reystin.ninelives.config.NLConfig;
 import com.reystin.ninelives.core.CommonEvents;
