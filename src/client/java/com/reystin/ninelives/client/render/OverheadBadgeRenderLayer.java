@@ -6,6 +6,8 @@ import com.reystin.ninelives.client.ClientState;
 import com.reystin.ninelives.config.NLClientConfig;
 import com.reystin.ninelives.core.Badge;
 import com.reystin.ninelives.core.BadgeStyle;
+import com.reystin.ninelives.core.BadgeVfxMath;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -17,15 +19,21 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
+import org.joml.Matrix4f;
 
 /**
  * Клиентский слой рендера 3D-бейджей Nine Lives над/вокруг скина игрока.
  * Поддерживает 8 воксельных моделей, 4 позиции, 4 стиля окружения, плавное
- * вращение, покачивание, emissive-свечение и клиентские тумблеры настроек.
+ * вращение, динамический наклон, мягкий billboard-bloom, emissive-свечение
+ * и клиентские тумблеры настроек.
  */
 public final class OverheadBadgeRenderLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
 	/** Базовый масштаб модели в мире при scale = 1.00× (сбалансирован с шириной головы игрока 0.5 бл.). */
 	private static final float BASE_MODEL_SCALE = 0.74f;
+	/** Полуразмер радиального billboard-ореола в единицах масштаба модели. */
+	private static final float GLOW_HALF_EXTENT = 0.66f;
+	/** Смещение bloom-квада вдоль оси взгляда за центр модели, чтобы depth test вырезал силуэт. */
+	private static final float GLOW_DEPTH_OFFSET = -0.22f;
 
 	public OverheadBadgeRenderLayer(RenderLayerParent<AvatarRenderState, PlayerModel> parent) {
 		super(parent);
@@ -64,10 +72,18 @@ public final class OverheadBadgeRenderLayer extends RenderLayer<AvatarRenderStat
 		float scale = BASE_MODEL_SCALE * style.scale();
 		poseStack.scale(scale, scale, scale);
 
-		// Вращение самой 3D-модели вокруг вертикальной оси Y.
+		// Мягкий радиальный billboard-bloom позади модели (рендерится ДО модели, только при glow == true).
+		if (style.glow()) {
+			submitBillboardGlow(poseStack, collector, rig.palette().primaryArgb());
+		}
+
+		// Вращение и лёгкий динамический наклон 3D-модели, чтобы грани по-разному ловили свет мира.
 		poseStack.pushPose();
-		float modelYawDeg = effectiveSpin > 0f ? (t * 2.4f * effectiveSpin) : 28.0f;
+		boolean animateSpin = anim && effectiveSpin > 0f;
+		float modelYawDeg = animateSpin ? (t * 2.4f * effectiveSpin) : 28.0f;
 		poseStack.rotateDegrees(Axis.YP, modelYawDeg);
+		poseStack.rotateDegrees(Axis.XP, BadgeVfxMath.tiltXDeg(t, animateSpin));
+		poseStack.rotateDegrees(Axis.ZP, BadgeVfxMath.tiltZDeg(t, animateSpin));
 
 		rig.applyAnimation(t, anim);
 
@@ -90,6 +106,56 @@ public final class OverheadBadgeRenderLayer extends RenderLayer<AvatarRenderStat
 		}
 
 		poseStack.popPose();
+	}
+
+	/**
+	 * Рисует мягкий радиальный ореол (fake bloom) строго лицом к камере чуть позади центра модели.
+	 * В 26.3 {@link RenderTypes#eyes} использует {@code BlendFunction.TRANSLUCENT} без записи глубины,
+	 * поэтому непрозрачная модель вырезает свой силуэт поверх ореола, а на светлом небе нет пересвета.
+	 */
+	private static void submitBillboardGlow(PoseStack poseStack, SubmitNodeCollector collector, int primaryArgb) {
+		Matrix4f cur = poseStack.last().pose();
+		float worldScale = Mth.sqrt(
+				cur.m00() * cur.m00() + cur.m01() * cur.m01() + cur.m02() * cur.m02());
+		if (worldScale <= 1.0e-4f) return;
+
+		PoseStack billboard = new PoseStack();
+		billboard.translate(cur.m30(), cur.m31(), cur.m32());
+		// В 3D-мире LivingEntityRenderer перевернул ось Y (m11 < 0), а view-матрица содержит поворот камеры;
+		// в GUI-портрете инвентаря (GuiEntityRenderer) ось Y уже инвертирована обратно (m11 >= 0) и камера смотрит по -Z.
+		if (cur.m11() < 0.0f) {
+			billboard.rotate(Minecraft.getInstance().gameRenderer.mainCamera().rotation());
+		}
+		billboard.translate(0.0f, 0.0f, GLOW_DEPTH_OFFSET * worldScale);
+
+		float half = GLOW_HALF_EXTENT * worldScale;
+		int argb = BadgeVfxMath.glowTintArgb(primaryArgb, BadgeVfxMath.DEFAULT_GLOW_ALPHA);
+		int a = (argb >>> 24) & 0xFF;
+		int r = (argb >>> 16) & 0xFF;
+		int g = (argb >>> 8) & 0xFF;
+		int b = argb & 0xFF;
+
+		collector.order(0).submitCustomGeometry(
+				billboard,
+				RenderTypes.eyes(Badge3DModels.GLOW_TEXTURE),
+				(pose, consumer) -> {
+					consumer.addVertex(pose, -half, -half, 0.0f)
+							.setColor(r, g, b, a).setUv(0.0f, 1.0f)
+							.setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightCoordsUtil.FULL_BRIGHT)
+							.setNormal(pose, 0.0f, 0.0f, 1.0f);
+					consumer.addVertex(pose, half, -half, 0.0f)
+							.setColor(r, g, b, a).setUv(1.0f, 1.0f)
+							.setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightCoordsUtil.FULL_BRIGHT)
+							.setNormal(pose, 0.0f, 0.0f, 1.0f);
+					consumer.addVertex(pose, half, half, 0.0f)
+							.setColor(r, g, b, a).setUv(1.0f, 0.0f)
+							.setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightCoordsUtil.FULL_BRIGHT)
+							.setNormal(pose, 0.0f, 0.0f, 1.0f);
+					consumer.addVertex(pose, -half, half, 0.0f)
+							.setColor(r, g, b, a).setUv(0.0f, 0.0f)
+							.setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightCoordsUtil.FULL_BRIGHT)
+							.setNormal(pose, 0.0f, 0.0f, 1.0f);
+				});
 	}
 
 	private static void applyPositionOffset(PoseStack poseStack, BadgeStyle style,
@@ -134,18 +200,23 @@ public final class OverheadBadgeRenderLayer extends RenderLayer<AvatarRenderStat
 			int fxLight, Badge3DModels.Palette palette, float t, boolean anim, boolean spin, float rate, int count) {
 		ModelPart cube = Badge3DModels.sparkleCube();
 		for (int i = 0; i < count; i++) {
-			float phase = (float) (i * Math.PI * 2.0 / count);
-			float angle = phase + (spin ? t * (0.048f + (i % 2) * 0.014f) * rate : 0.4f);
-			float radius = 0.44f + (i % 3) * 0.055f;
-			float yOff = ((i % 2 == 0) ? -0.15f : 0.13f) + (spin ? Mth.sin(t * 0.13f + phase) * 0.055f : 0f);
-			float pulse = anim ? (0.58f + 0.42f * (0.5f + 0.5f * Mth.sin(t * 0.21f + phase * 1.7f))) : 0.85f;
+			float life = BadgeVfxMath.sparklePhase(t, i, count, anim, rate);
+			float envelope = BadgeVfxMath.sparkleScale(life);
+			if (envelope < 0.02f) continue;
+
+			float baseAngle = (float) (i * Math.PI * 2.0 / count);
+			float angle = baseAngle + (spin ? t * (0.042f + (i % 2) * 0.012f) * rate : 0.4f);
+			float radius = 0.43f + (i % 3) * 0.055f + 0.04f * envelope;
+			float yOff = BadgeVfxMath.sparkleYOffset(life);
+			float sparkleScale = 1.05f * envelope;
 			int tint = (i % 2 == 0) ? palette.primaryArgb() : palette.secondaryArgb();
 
 			poseStack.pushPose();
 			poseStack.translate(Mth.cos(angle) * radius, yOff, Mth.sin(angle) * radius);
 			poseStack.rotateDegrees(Axis.YP, spin ? (t * 4.5f * rate + i * 47f) : (i * 35f));
 			poseStack.rotateDegrees(Axis.XP, 45.0f);
-			poseStack.scale(pulse, pulse, pulse);
+			poseStack.rotateDegrees(Axis.ZP, 45.0f);
+			poseStack.scale(sparkleScale, sparkleScale, sparkleScale);
 			collector.order(1).submitModelPart(cube, poseStack, fxType, fxLight, OverlayTexture.NO_OVERLAY, null, tint);
 			poseStack.popPose();
 		}

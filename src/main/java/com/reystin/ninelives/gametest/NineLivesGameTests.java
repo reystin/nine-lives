@@ -1283,4 +1283,62 @@ public class NineLivesGameTests {
 				"packet accepted once cooldown expires");
 		helper.succeed();
 	}
+
+	/** Математика 3D VFX: динамический наклон, фаза/высота/масштаб всплывающих искр и тонировка bloom. */
+	@GameTest
+	public void badgeVfxMathTiltSparklesAndGlowTint(GameTestHelper helper) {
+		float staticX = com.reystin.ninelives.core.BadgeVfxMath.tiltXDeg(123.4f, false);
+		float staticZ = com.reystin.ninelives.core.BadgeVfxMath.tiltZDeg(123.4f, false);
+		eq(helper, staticX, com.reystin.ninelives.core.BadgeVfxMath.tiltXDeg(0.0f, false), "static tiltX must stay constant");
+		eq(helper, staticZ, com.reystin.ninelives.core.BadgeVfxMath.tiltZDeg(999.0f, false), "static tiltZ must stay constant");
+
+		boolean xMoved = false;
+		boolean zMoved = false;
+		float firstX = com.reystin.ninelives.core.BadgeVfxMath.tiltXDeg(0.0f, true);
+		float firstZ = com.reystin.ninelives.core.BadgeVfxMath.tiltZDeg(0.0f, true);
+		for (int t = 0; t <= 120; t += 5) {
+			float tx = com.reystin.ninelives.core.BadgeVfxMath.tiltXDeg(t, true);
+			float tz = com.reystin.ninelives.core.BadgeVfxMath.tiltZDeg(t, true);
+			isTrue(helper, Math.abs(tx) <= 6.0f, "tiltX must stay within +-6 deg, got " + tx);
+			isTrue(helper, Math.abs(tz) <= 6.0f, "tiltZ must stay within +-6 deg, got " + tz);
+			if (Math.abs(tx - firstX) > 1.0f) xMoved = true;
+			if (Math.abs(tz - firstZ) > 1.0f) zMoved = true;
+		}
+		isTrue(helper, xMoved && zMoved, "animated tilt must oscillate on both X and Z");
+
+		// Всплывающие SPARKLES: фаза в [0,1), движение снизу вверх (-Y вверх), масштаб 0->1->0, статика при spin=0.
+		for (int i = 0; i < 5; i++) {
+			float frozenA = com.reystin.ninelives.core.BadgeVfxMath.sparklePhase(0.0f, i, 5, true, 0.0f);
+			float frozenB = com.reystin.ninelives.core.BadgeVfxMath.sparklePhase(250.0f, i, 5, true, 0.0f);
+			float noAnim = com.reystin.ninelives.core.BadgeVfxMath.sparklePhase(250.0f, i, 5, false, 1.5f);
+			eq(helper, frozenA, frozenB, "sparkle phase must freeze when spinSpeed == 0");
+			eq(helper, frozenA, noAnim, "sparkle phase must freeze when animations == false");
+			isTrue(helper, frozenA >= 0.0f && frozenA < 1.0f, "frozen phase in [0,1)");
+			isTrue(helper, com.reystin.ninelives.core.BadgeVfxMath.sparkleScale(frozenA) > 0.25f,
+					"frozen sparkles must remain visible, phase=" + frozenA);
+
+			float negPhase = com.reystin.ninelives.core.BadgeVfxMath.sparklePhase(-42.0f, i, 5, true, 1.0f);
+			isTrue(helper, negPhase >= 0.0f && negPhase < 1.0f, "negative time wraps cleanly into [0,1)");
+		}
+
+		float p0 = com.reystin.ninelives.core.BadgeVfxMath.sparklePhase(0.0f, 0, 5, true, 1.0f);
+		float p1 = com.reystin.ninelives.core.BadgeVfxMath.sparklePhase(10.0f, 0, 5, true, 1.0f);
+		isTrue(helper, p1 > p0 + 0.30f && p1 < p0 + 0.40f, "phase advances by ~0.035/tick, delta=" + (p1 - p0));
+
+		float yLow = com.reystin.ninelives.core.BadgeVfxMath.sparkleYOffset(0.1f);
+		float yHigh = com.reystin.ninelives.core.BadgeVfxMath.sparkleYOffset(0.9f);
+		isTrue(helper, yHigh < yLow, "sparkle must rise upward (-Y is up in ModelPart space)");
+
+		isTrue(helper, com.reystin.ninelives.core.BadgeVfxMath.sparkleScale(0.0f) < 0.01f, "scale starts at 0");
+		isTrue(helper, com.reystin.ninelives.core.BadgeVfxMath.sparkleScale(0.5f) > 0.99f, "scale peaks at 1 mid-rise");
+		isTrue(helper, com.reystin.ninelives.core.BadgeVfxMath.sparkleScale(1.0f) < 0.01f, "scale fades to 0 at top");
+
+		eq(helper, 0x5CFFD980, com.reystin.ninelives.core.BadgeVfxMath.glowTintArgb(0xFFFFD980, 0x5C),
+				"glowTintArgb preserves RGB and applies alpha");
+		eq(helper, 0x00112233, com.reystin.ninelives.core.BadgeVfxMath.glowTintArgb(0xFF112233, -20),
+				"glowTintArgb clamps negative alpha to 0");
+		eq(helper, 0xFF112233, com.reystin.ninelives.core.BadgeVfxMath.glowTintArgb(0x10112233, 999),
+				"glowTintArgb clamps overflow alpha to 255");
+		helper.succeed();
+	}
 }
