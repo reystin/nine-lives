@@ -1,3 +1,11 @@
+## 1.2.1 — 3D badge visual & VFX overhaul, animated 80% flame & OP badge command
+
+- **3D Badge Visual & Lighting Upgrade:** upgraded `badges_3d.png` with 5-tone hue-shifted palettes and crisp Minecraft bevels, alpha-graded `badges_3d_emissive.png`, soft radial billboard glow halo (`badge_glow.png`), dynamic X/Z tilt, rising fading `SPARKLES` diamonds, thicker z-fighting-free halo rings, and deeper multi-layer extrusions on **Master Crown**, **Heartkeeper**, and **Cheated Death**.
+- **Redesigned 80% Badge (`tier_80`):** replaced the static lantern/rods with a living animated 3D teardrop flame with swaying tongues, pulsing golden-white core, and rising spiraling embers.
+- **Night Emissive Fix:** fixed `ModelPart.isEmpty()` ignoring child parts in Minecraft 26.3 so emissive glow renders properly at night across all 8 badges.
+- **New OP Command:** added `/ninelives badge give [player] <id|all>` to unlock one or all 8 badges.
+- **Tests:** expanded Fabric GameTests to **65 passing tests**.
+
 ## 1.2.0 — HUD floats, tree integration, milestones, animated badges & 100% mastery
 
 ### UI & UX

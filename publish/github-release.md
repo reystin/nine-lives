@@ -8,8 +8,8 @@ badges** you can customize and show off to everyone on the server.
 
 | Build | File | Where to install |
 |---|---|---|
-| **Full** (client + server) | `ninelives-1.2.0+mc26.3.jar` | Server **and every player**, or `mods/` in singleplayer. Includes full UI, HUD, and 3D overhead badges. |
-| **Server-only** | `ninelives-server-1.2.0+mc26.3.jar` | **Server only.** Vanilla clients join seamlessly with Tab lives, badge glyphs, 3D particles, chat, action bar, and titles. |
+| **Full** (client + server) | `ninelives-1.2.1+mc26.3.jar` | Server **and every player**, or `mods/` in singleplayer. Includes full UI, HUD, and 3D overhead badges. |
+| **Server-only** | `ninelives-server-1.2.1+mc26.3.jar` | **Server only.** Vanilla clients join seamlessly with Tab lives, badge glyphs, 3D particles, chat, action bar, and titles. |
 
 Requirements: Minecraft **26.3**, Fabric Loader **0.20.1+**, Fabric API, Java **25**.
 Mod Menu and Better Advancements are optional.
@@ -25,6 +25,19 @@ Mod Menu and Better Advancements are optional.
 - **Smooth click-to-jump** into vanilla **Advancements** or **Better Advancements**, live search bar, compact HUD float animations, and an independent **Color vignette** toggle.
 
 ## Changelog
+
+### 1.2.1 — 3D badge visual & VFX overhaul, animated 80% flame, night emissive fix & OP badge command
+
+- **Complementary-Style 3D Badge Textures & Bloom (`tools/gen_textures.py`):**
+  - Replaced linear shading with 5-tone hue-shifted palettes and crisp Minecraft-style bevels (`badges_3d.png`), alpha-graded emissive tiers (`badges_3d_emissive.png`), and a soft radial billboard glow halo (`badge_glow.png`) rendered behind glowing badges without blowing out over bright sky or clouds.
+- **Deeper Multi-Layer 3D Models & Animated 80% Flame (`Badge3DModels`):**
+  - Redesigned **Blaze Flame (`tier_80`)** into a living animated 3D teardrop flame (`selfLit = true`) with a breathing base, pulsing white-gold heart, swaying 3-step spire, 4 independent licking tongues, and 3 rising spiraling voxel embers.
+  - Added multi-layer extrusions on **Master Crown** (protruding rubies/emeralds in raised gold bezels, recessed burgundy dome, stepped finials), **Heartkeeper** (sculpted facets & Z-stepped wings), and **Cheated Death** (framed emerald eyes, sculpted brow/wings), plus thicker, z-fighting-free halo ring segments.
+- **Dynamic Motion, Rising Sparkles & Night Emissive Fix (`OverheadBadgeRenderLayer`):**
+  - Fixed `ModelPart.isEmpty()` skipping child emissive cubes in Minecraft 26.3, restoring vivid full-bright night glow across all 8 badges (plus symmetrical night glow on both upper lobes of **Heartkeeper**).
+  - Added gentle dynamic X/Z tilt, upward-drifting fading `SPARKLES` diamonds, clean freeze when `spinSpeed == 0`, and proper world-vs-GUI billboard orientation (including upside-down `Dinnerbone`/`Grumm` players).
+- **New OP Command:** added `/ninelives badge give [player] <id|all>` (with RU/EN translations) to unlock any specific badge or all 8 badges for testing or server rewards.
+- **Verification:** expanded Fabric GameTest suite to **65 passing tests** (`runGametestServer`) plus automated Python texture unit tests.
 
 ### 1.2.0 — 3D overhead badges, HUD floats, tree integration, milestones & 100% mastery
 

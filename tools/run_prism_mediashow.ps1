@@ -8,7 +8,8 @@ param(
 
 $ErrorActionPreference = "Stop"
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$JarPath = Join-Path $RepoRoot "build\libs\ninelives-1.2.0+mc26.3.jar"
+$ModVersion = ((Get-Content (Join-Path $RepoRoot "gradle.properties")) | Where-Object { $_ -match '^mod_version=' } | Select-Object -First 1) -replace '^mod_version=', ''
+$JarPath = Join-Path $RepoRoot "build\libs\ninelives-$ModVersion+mc26.3.jar"
 $McDir = Join-Path $InstanceDir "minecraft"
 $ModsDir = Join-Path $McDir "mods"
 $ShotsDir = Join-Path $McDir "screenshots"

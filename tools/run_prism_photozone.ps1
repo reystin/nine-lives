@@ -12,7 +12,8 @@ param(
 
 $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
-$JarSrc = Join-Path $RepoRoot "build\libs\ninelives-1.2.0+mc26.3.jar"
+$ModVersion = ((Get-Content (Join-Path $RepoRoot "gradle.properties")) | Where-Object { $_ -match '^mod_version=' } | Select-Object -First 1) -replace '^mod_version=', ''
+$JarSrc = Join-Path $RepoRoot "build\libs\ninelives-$ModVersion+mc26.3.jar"
 $McDir = Join-Path $InstanceDir "minecraft"
 $ModsDir = Join-Path $McDir "mods"
 $ShotsDir = Join-Path $McDir "screenshots"
@@ -35,7 +36,8 @@ if ($running) {
 }
 
 Write-Host "[PhotoZone] Deploying $JarSrc -> $ModsDir"
-Copy-Item -Force $JarSrc (Join-Path $ModsDir "ninelives-1.2.0+mc26.3.jar")
+Get-ChildItem $ModsDir -Filter "ninelives-*.jar" -ErrorAction SilentlyContinue | Remove-Item -Force
+Copy-Item -Force $JarSrc (Join-Path $ModsDir (Split-Path $JarSrc -Leaf))
 
 # Remove previous studio temp world & old photozone captures (never touches user saves)
 if (Test-Path $PhotoSave) {

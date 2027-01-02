@@ -192,8 +192,8 @@ Open settings via the `⚙` icon, the quick **`3D`** button on `LivesScreen`, or
 
 | Build | JAR File | Where to Install |
 |---|---|---|
-| **Full** *(client + server)* | `ninelives-1.2.0+mc26.3.jar` | Server **and every player**, or `mods/` in singleplayer. Includes full UI, HUD, tree integration, and 3D overhead badges. |
-| **Server-only** | `ninelives-server-1.2.0+mc26.3.jar` | **Server only.** Physically excludes all client classes, mixins, and textures. Vanilla clients join seamlessly with Tab, glyphs, particles, chat, action bar, and titles. |
+| **Full** *(client + server)* | `ninelives-1.2.1+mc26.3.jar` | Server **and every player**, or `mods/` in singleplayer. Includes full UI, HUD, tree integration, and 3D overhead badges. |
+| **Server-only** | `ninelives-server-1.2.1+mc26.3.jar` | **Server only.** Physically excludes all client classes, mixins, and textures. Vanilla clients join seamlessly with Tab, glyphs, particles, chat, action bar, and titles. |
 
 ---
 
@@ -237,8 +237,8 @@ Open settings via the `⚙` icon, the quick **`3D`** button on `LivesScreen`, or
 
 ```bash
 # Release jars
-./gradlew build -Pvariant=full      # build/libs/ninelives-1.2.0+mc26.3.jar
-./gradlew build -Pvariant=server    # build/libs/ninelives-server-1.2.0+mc26.3.jar
+./gradlew build -Pvariant=full      # build/libs/ninelives-1.2.1+mc26.3.jar
+./gradlew build -Pvariant=server    # build/libs/ninelives-server-1.2.1+mc26.3.jar
 
 # Development & verification
 ./gradlew runClient                 # Launch Minecraft client with Nine Lives
