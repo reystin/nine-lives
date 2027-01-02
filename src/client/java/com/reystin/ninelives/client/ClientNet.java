@@ -155,6 +155,10 @@ public final class ClientNet {
 		pendingInstallDialog = false;
 		int stage = ClientState.downloadStage;
 		if (stage < 0 || stage == PayloadTypes.DownloadProgressPayload.STAGE_DONE) return;
+		if (stage == PayloadTypes.DownloadProgressPayload.STAGE_PROMPT) {
+			mc.gui.setScreen(DatapackDialogScreen.confirmScreen(null));
+			return;
+		}
 		mc.gui.setScreen(stage == PayloadTypes.DownloadProgressPayload.STAGE_ERROR
 				? DatapackDialogScreen.errorScreen(null)
 				: DatapackDialogScreen.progressScreen(null));

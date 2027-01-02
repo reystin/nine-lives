@@ -11,9 +11,9 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 
 /**
- * Экран авто-установки BACAP: открывается сразу после выбора режима и
- * показывает подготовку, скачивание, проверку и итог. Вопросов и кнопок
- * подтверждения нет — выбор режима уже является согласием.
+ * Экран установки BACAP: сначала запрашивает явное информированное согласие
+ * пользователя (с указанием источника Modrinth, проверки SHA-1 и папки назначения),
+ * а после подтверждения показывает прогресс скачивания, проверки и итог.
  */
 public class DatapackDialogScreen extends Screen {
 	private static volatile String lastErrorKey;
@@ -23,11 +23,20 @@ public class DatapackDialogScreen extends Screen {
 	private final Screen parent;
 
 	private Rect closeHit;
+	private Rect confirmHit;
 	private Rect linkHit;
 
 	private DatapackDialogScreen(Screen parent) {
 		super(Component.translatable("ninelives.datapack.title"));
 		this.parent = parent;
+	}
+
+	/** Экран явного согласия перед скачиванием BACAP с Modrinth. */
+	public static DatapackDialogScreen confirmScreen(Screen parent) {
+		lastErrorKey = null;
+		lastErrorDetail = null;
+		done = false;
+		return new DatapackDialogScreen(parent);
 	}
 
 	/** Экран прогресса; текущая стадия и процент берутся из {@link ClientState}. */
@@ -82,10 +91,13 @@ public class DatapackDialogScreen extends Screen {
 		int pw = Math.max(160, Math.min(380, w - 24));
 
 		closeHit = null;
+		confirmHit = null;
 		linkHit = null;
 
 		int stage = ClientState.downloadStage;
-		if (stage == PayloadTypes.DownloadProgressPayload.STAGE_DONE || done) {
+		if (stage == PayloadTypes.DownloadProgressPayload.STAGE_PROMPT) {
+			drawConfirm(graphics, mc, w, h, pw, mx, my);
+		} else if (stage == PayloadTypes.DownloadProgressPayload.STAGE_DONE || done) {
 			drawDone(graphics, mc, w, h, pw, mx, my);
 		} else if (stage == PayloadTypes.DownloadProgressPayload.STAGE_ERROR || lastErrorKey != null) {
 			drawError(graphics, mc, w, h, pw, mx, my);
@@ -95,6 +107,62 @@ public class DatapackDialogScreen extends Screen {
 		}
 
 		graphics.pose().popMatrix();
+	}
+
+	private void drawConfirm(GuiGraphicsExtractor graphics, Minecraft mc, int w, int h, int pw,
+			float mx, float my) {
+		Component title = Component.translatable("ninelives.datapack.consent_title");
+		Component body = Component.translatable("ninelives.datapack.consent_body");
+		Component details = Component.translatable("ninelives.datapack.consent_details");
+		Component download = Component.translatable("ninelives.datapack.confirm_btn");
+		Component cancel = Component.translatable("ninelives.datapack.cancel_btn");
+		Component link = Component.translatable("ninelives.datapack.open_page")
+				.withStyle(s -> s.withColor(0xFF7FE8FF).withUnderlined(true));
+		int contentW = pw - 32;
+		var titleLines = mc.font.split(title, contentW);
+		var bodyLines = mc.font.split(body, contentW);
+		var detailLines = mc.font.split(details, contentW);
+		int linkW = Math.min(contentW, mc.font.width(link));
+
+		int btnGap = 10;
+		int btnW = Math.min((pw - 28 - btnGap) / 2, Math.max(96,
+				Math.max(mc.font.width(download), mc.font.width(cancel)) + 20));
+		int contentH = 16 + titleLines.size() * 10 + 8 + bodyLines.size() * 10 + 6 + detailLines.size() * 10 + 8 + 10;
+		int ph = contentH + 14 + 20 + 14;
+		int px = (w - pw) / 2;
+		int py = (h - ph) / 2;
+
+		graphics.fill(0, 0, w, h, 0x99000000);
+		LivesScreen.drawPanel(graphics, px, py, pw, ph);
+
+		int y = py + 16;
+		for (var line : titleLines) {
+			graphics.centeredText(mc.font, line, px + pw / 2, y, 0xFFFFD980);
+			y += 10;
+		}
+		y += 8;
+		for (var line : bodyLines) {
+			graphics.centeredText(mc.font, line, px + pw / 2, y, 0xFFE0D6DA);
+			y += 10;
+		}
+		y += 6;
+		for (var line : detailLines) {
+			graphics.centeredText(mc.font, line, px + pw / 2, y, 0xFFB9AAB0);
+			y += 10;
+		}
+		y += 8;
+		boolean linkHover = inside(mx, my, px + (pw - linkW) / 2, y, linkW, 10);
+		graphics.centeredText(mc.font, link, px + pw / 2, y, linkHover ? 0xFFFFFFFF : 0xFF7FE8FF);
+		linkHit = new Rect(px + (pw - linkW) / 2, y, linkW, 10);
+
+		int totalBtnsW = btnW * 2 + btnGap;
+		int leftX = px + (pw - totalBtnsW) / 2;
+		int rightX = leftX + btnW + btnGap;
+		int btnY = py + ph - 14 - 20;
+		drawButton(graphics, leftX, btnY, btnW, 20, download, mx, my);
+		drawButton(graphics, rightX, btnY, btnW, 20, cancel, mx, my);
+		confirmHit = new Rect(leftX, btnY, btnW, 20);
+		closeHit = new Rect(rightX, btnY, btnW, 20);
 	}
 
 	private void drawDone(GuiGraphicsExtractor graphics, Minecraft mc, int w, int h, int pw,
@@ -269,6 +337,25 @@ public class DatapackDialogScreen extends Screen {
 		float my = (float) (event.y() / scale);
 		int stage = ClientState.downloadStage;
 
+		if (stage == PayloadTypes.DownloadProgressPayload.STAGE_PROMPT) {
+			if (linkHit != null && linkHit.contains(mx, my)) {
+				openManualPage();
+				return true;
+			}
+			if (confirmHit != null && confirmHit.contains(mx, my)) {
+				ClientState.downloadStage = PayloadTypes.DownloadProgressPayload.STAGE_PREPARING;
+				ClientState.downloadPercent = 0;
+				net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(
+						PayloadTypes.DatapackInstallPayload.INSTANCE);
+				return true;
+			}
+			if (closeHit != null && closeHit.contains(mx, my)) {
+				ClientState.downloadStage = -1;
+				this.onClose();
+				return true;
+			}
+			return true;
+		}
 		if (stage == PayloadTypes.DownloadProgressPayload.STAGE_DONE || done) {
 			if (closeHit != null && closeHit.contains(mx, my)) {
 				this.onClose();

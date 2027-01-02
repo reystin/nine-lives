@@ -42,9 +42,10 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /**
- * Авто-установка датапака BlazeandCave's Advancements Pack:
+ * Установка датапака BlazeandCave's Advancements Pack (только по явному согласию):
  * 1) детект отсутствия пака в datapacks мира (по содержимому zip);
- * 2) автоматический запуск при выборе режима BACAP (без диалога подтверждения);
+ * 2) при выборе режима BACAP и отсутствии пака показывается диалог подтверждения
+ *    (без скачивания, пока пользователь явно не нажмёт «Скачать» или не выполнит команду);
  * 3) скачивание через API Modrinth с подбором версии под текущую игру;
  * 4) sha1-проверка (хэш берётся из ответа API, не зашивается в код);
  * 5) проверка zip, файл в datapacks, включение и /reload без выхода из мира.
@@ -104,21 +105,28 @@ public final class BacapInstaller {
 	// Авто-установка
 	// =====================================================================
 
+	/** Идёт ли сейчас загрузка/установка датапака BACAP. */
+	public static boolean isInstalling() {
+		return INSTALLING.get();
+	}
+
 	/** Сброс флагов между запусками сервера (в т.ч. интегрированного). */
 	public static void resetSession() {
 		AUTO_ATTEMPTED.set(false);
 	}
 
-	/** Вызывается при активации режима BACAP: сразу установить пак, если его нет (или включить отключённый). */
+	/** Вызывается при активации режима BACAP: включает уже имеющийся пак или запрашивает явное согласие на скачивание. */
 	public static void onModeActivated(MinecraftServer server) {
 		String existingPack = findPackFileName(server);
 		if (existingPack != null) {
 			enablePackIfDisabled(server, existingPack);
 			return;
 		}
-		AUTO_ATTEMPTED.set(true);
-		notifyAutoStart(server);
-		startInstall(server, null);
+		if (INSTALLING.get()) {
+			notifyAutoStart(server);
+			return;
+		}
+		promptInstallConsent(server);
 	}
 
 	/** Имя файла/папки BACAP в world/datapacks, либо null если не найден. */
@@ -204,14 +212,27 @@ public final class BacapInstaller {
 			notifyAutoStart(player);
 			return;
 		}
-		if (!AUTO_ATTEMPTED.compareAndSet(false, true)) {
-			if (notified.add(player.getUUID())) {
-				ServerMessages.chat(player, "ninelives.cmd.datapack_missing");
-			}
-			return;
+		if (notified.add(player.getUUID())) {
+			promptInstallConsent(player);
 		}
-		notifyAutoStart(server);
-		startInstall(server, null);
+	}
+
+	private static void promptInstallConsent(MinecraftServer server) {
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			if (ServerMessages.isPrompter(player)) {
+				promptInstallConsent(player);
+			}
+		}
+	}
+
+	private static void promptInstallConsent(ServerPlayer player) {
+		if (Net.isModded(player)) {
+			Net.sendIfModded(player, new PayloadTypes.DownloadProgressPayload(
+					PayloadTypes.DownloadProgressPayload.STAGE_PROMPT, 0, "", ""));
+		} else {
+			ServerMessages.chat(player, "ninelives.datapack.consent_chat");
+			player.sendSystemMessage(com.reystin.ninelives.command.Clickables.datapackInstallButtons());
+		}
 	}
 
 	private static void notifyAutoStart(MinecraftServer server) {

@@ -1,99 +1,109 @@
-![Nine Lives](https://raw.githubusercontent.com/reystin/nine-lives/main/docs/images/banner-ninelives.png)
+<div align="center">
 
-# Nine Lives
+<img src="https://raw.githubusercontent.com/reystin/nine-lives/main/docs/images/ui/hero_banner.png" alt="Nine Lives — Half a Heart. Nine Lives. Fabric 26.3" width="100%">
 
-**Everyone starts with half a heart. Lives are earned with advancements, spent on death, and can be given to friends.**
+<br>
 
-Nine Lives is a Fabric mod for **Minecraft 26.3** that turns survival into a shared
-hardcore run. Max health is locked at 1 HP (unlocking 1 full heart at 50% of
-advancements), while absorption, golden apples and totems still work like vanilla.
-Advancing earns extra lives; dying spends one; at zero lives you become a spectator
-until someone transfers a life to you.
+<a href="{{GITHUB}}"><img src="https://raw.githubusercontent.com/reystin/nine-lives/main/docs/images/ui/btn_github.png" alt="GitHub" height="34"></a>&nbsp;
+<a href="{{GITHUB}}/releases/latest"><img src="https://raw.githubusercontent.com/reystin/nine-lives/main/docs/images/ui/btn_releases.png" alt="Releases" height="34"></a>&nbsp;
+<a href="{{GITHUB}}/blob/main/publish/modrinth/changelog.md"><img src="https://raw.githubusercontent.com/reystin/nine-lives/main/docs/images/ui/btn_changelog.png" alt="Changelog" height="34"></a>&nbsp;
+<a href="{{GITHUB}}/issues"><img src="https://raw.githubusercontent.com/reystin/nine-lives/main/docs/images/ui/btn_issues.png" alt="Issues" height="34"></a>
 
-## Features
+<br>
 
-- **1 HP cap → 1 full heart at 50%** — food, enchants, effects (including Health
-  Boost), attribute modifiers and commands cannot raise max health. Absorption, golden
-  apples and totems work like vanilla; hitting 50% of active mode advancements unlocks
-  1 full heart (`2.0 HP`).
-- **9 starting lives**, no upper limit. A death spends one life; a totem save does not.
-- **15 seconds of respawn protection**, cancelled early if you attack.
-- **0 lives → spectator**, revived only by a life transfer from another player.
-- **Life transfer** with a card UI. The giver always keeps at least one life.
-- **Two advancement modes + native Nine Lives tab:**
-  - **Vanilla:** +1 life per 10 advancements and +1 for each of 13 curated hard
-    advancements.
-  - **Blaze and Caves:** +1 life per 50 BACAP advancements and +1 per super challenge
-    with automatic SHA-1 verified download from Modrinth.
-  - **Nine Lives (`ninelives:*`):** 5 progress milestones (20/40/60/80/100%) + 3 feats
-    (*Share the Warmth*, *Second Wind*, *Cheated Death*), counted toward lives without
-    inflating the mode's 100% denominator.
-- **8 animated 9×9 pixel Tab badges** — unlock and equip animated badges in Tab and
-  the Players list via `LivesScreen` or `/ninelives badge`.
-- **100% Completion Choice (per-player):** choose **Simple Mode** (mod turns off
-  completely: 20 HP, zero UI/overlays/rules/bonuses) or **Master Half-Heart** (`∞`
-  lives, pure 1 HP, **Master's Aegis** 60s shield, `+12%` movement & mining speed, and
-  the animated **Master Crown** badge). Switch anytime with `/ninelives mastery`.
-- **Advancements tree & Better Advancements integration:** LMB smoothly pans to any
-  advancement node with a golden highlight ring, gold `♥` markers on hard/super
-  challenges, and a `"Nine Lives"` return button; RMB opens details.
-- **Clean dark-glass RU/EN UI** — compact floating HUD animations above the lives pill,
-  independent **Color vignette** toggle, live advancement search bar, 3D world
-  particles and sounds.
-- **Vanilla clients can join** with the server-only jar: Tab lives & badge glyph, 3D
-  particles, chat, action bar and titles.
+<img src="https://raw.githubusercontent.com/reystin/nine-lives/main/docs/images/ui/divider.png" alt="" width="680">
 
-## Which file to download?
+</div>
+
+<img src="https://raw.githubusercontent.com/reystin/nine-lives/main/docs/images/ui/hdr_about.png" alt="About" height="32">
+
+**Everyone starts with half a heart (`1 HP`).** Nine Lives is a Fabric mod for **Minecraft 26.3** that turns survival into a shared hardcore run: earn extra lives through advancements, permanently unlock **1 full heart (`2 HP`)** at 50%, revive fallen friends from Spectator mode, conquer 100% mastery, and show off customizable **3D voxel overhead badges** in multiplayer.
+
+- **0.5❤ Cap → 1❤ at 50%:** Max health stays locked at `1 HP` until 50% of active mode advancements are completed; absorption, golden apples, and totems work like vanilla.
+- **9 Starting Lives:** Death spends 1 life (totem save is free) and grants **15s respawn protection** (cancelled if you attack). At 0 lives you enter Spectator mode until a friend shares a life.
+- **100% Completion Choice:** Choose **Simple Mode** (mod turns off completely — full 20 HP, zero UI or rules) or **Master Half-Heart** (`∞` lives, pure 0.5❤, rechargeable 60s **Master's Aegis** shield, `+12%` speed & mining, and the **Master Crown**).
+
+<div align="center"><img src="https://raw.githubusercontent.com/reystin/nine-lives/main/docs/images/ui/divider.png" alt="" width="680"></div>
+
+<img src="https://raw.githubusercontent.com/reystin/nine-lives/main/docs/images/ui/hdr_features.png" alt="Features" height="32">
+
+<div align="center">
+  <img src="https://raw.githubusercontent.com/reystin/nine-lives/main/docs/images/ui/features_en.png" alt="Nine Lives Features" width="100%">
+</div>
+
+<br>
+
+- **Vanilla & Blaze and Caves (BACAP) + Native `Nine Lives` Tab:** `+1` life per 10 Vanilla advancements (+13 hard goals) or `+1` per 50 BACAP advancements (+super challenges). Missing BACAP datapacks prompt for explicit user consent before any SHA-1 verified Modrinth download.
+- **Advancements Tree & Better Advancements Integration:** LMB on any goal in `LivesScreen` smoothly pans to that node with a pulsing golden ring; hard goals display gold `♥` markers, and both screens include a `"Nine Lives"` return pill.
+- **Server-Only Compatibility:** Install `ninelives-server` on a server and vanilla clients connect with zero kicks, seeing Tab life counters, colored badge glyphs, 3D particles, chat, action bar, and titles.
+
+<div align="center"><img src="https://raw.githubusercontent.com/reystin/nine-lives/main/docs/images/ui/divider.png" alt="" width="680"></div>
+
+<img src="https://raw.githubusercontent.com/reystin/nine-lives/main/docs/images/ui/hdr_badges.png" alt="3D Badges" height="32">
+
+Unlock **8 custom badges** (`Bronze Spark`, `Emerald Gem`, `Amethyst Crystal`, living animated `Blaze Flame`, `Master Crown`, `Heartkeeper`, `Dragon Slayer`, and `Cheated Death`) — rendered as animated 9×9 Tab sprites and rotating 3D voxel models with soft bloom and night glow. Customize **4 positions** (`Above head`, `Orbit head`, `Shoulder`, `Behind back`), **4 effects**, height, scale, spin, and night glow — synced live across multiplayer.
+
+<div align="center">
+  <img src="https://raw.githubusercontent.com/reystin/nine-lives/main/docs/images/github-badges-showcase.jpg" alt="All 8 3D Voxel Badges" width="100%">
+</div>
+
+<br>
+
+<img src="https://raw.githubusercontent.com/reystin/nine-lives/main/docs/images/ui/hdr_gallery.png" alt="Gallery" height="32">
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/reystin/nine-lives/main/docs/images/gif/badge3d_movement.gif" alt="Sprint and jump movement demo with Master Crown 3D badge" width="49%">&nbsp;
+  <img src="https://raw.githubusercontent.com/reystin/nine-lives/main/docs/images/gif/badge3d_orbit_walk.gif" alt="Twilight walk demo with Heartkeeper orbiting player head" width="49%">
+</p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/reystin/nine-lives/main/docs/images/gif/badge3d_flame_night.gif" alt="Animated living 3D Blaze Flame glowing at night" width="49%">&nbsp;
+  <img src="https://raw.githubusercontent.com/reystin/nine-lives/main/docs/images/en/ninelives_config_3d.png" alt="3D Badge customization settings" width="49%">
+</p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/reystin/nine-lives/main/docs/images/badge3d_day_night_showcase.png" alt="All 8 3D badges compared in Daylight and Night" width="100%">
+  <br>
+  <sub>All 8 3D voxel badges in unedited Minecraft 26.3 <strong>Daylight (6000)</strong> and <strong>Midnight (18000)</strong>.</sub>
+</p>
+
+<div align="center"><img src="https://raw.githubusercontent.com/reystin/nine-lives/main/docs/images/ui/divider.png" alt="" width="680"></div>
+
+<img src="https://raw.githubusercontent.com/reystin/nine-lives/main/docs/images/ui/hdr_download.png" alt="Install & Commands" height="32">
 
 | Build | File | Where to install |
 |---|---|---|
-| Full (client + server) | `ninelives-1.2.0+mc26.3.jar` | Server **and every player**, or just `mods/` in singleplayer. Includes the full interface. |
-| Server-only | `ninelives-server-1.2.0+mc26.3.jar` | **Server only.** Players can use vanilla clients. |
+| **Full** *(client + server)* | `ninelives-1.2.2+mc26.3.jar` | Server **and every player**, or `mods/` in singleplayer. Includes full UI, HUD, tree integration, and 3D badges. |
+| **Server-only** | `ninelives-server-1.2.2+mc26.3.jar` | **Server only.** Physically excludes client classes/textures; vanilla clients join seamlessly. |
 
-Requirements: Minecraft **26.3**, Fabric Loader **0.20.1+**, Fabric API, Java **25**.
-Mod Menu and Better Advancements are optional.
-
-## Commands
+**Requirements:** Minecraft **26.3** · Fabric Loader **0.20.1+** · **Fabric API** · Java **25** (Optional: Mod Menu, Better Advancements).
 
 ```
-/ninelives get|info [player]              status & mode progress
-/ninelives give <player> [amount]         transfer lives (giver keeps at least 1)
-/ninelives badge <id|none>                equip or hide an unlocked Tab badge
-/ninelives mastery <master|off|active>    switch post-100% mode (OP can pass [player])
-/ninelives set|add|reset <player> [n]     operator
-/ninelives mode <vanilla|bc|clear>        operator
-/ninelives datapack status|install        operator
-/ninelives config reload                  operator
+/ninelives get|info [player]                status & active mode progress
+/ninelives give <player> [amount]           transfer lives or revive spectator (keeps >= 1)
+/ninelives badge <id|none>                  equip or hide an unlocked Tab & 3D badge
+/ninelives badge give [player] <id|all>     operator: unlock one or all 8 badges
+/ninelives mastery [menu|master|off|active] switch post-100% mode (OP can pass [player])
+/ninelives progress [player] <0..100>       operator: grant/revoke mode advancements to %
+/ninelives set|add|reset <player> [n]       operator: modify life count
+/ninelives mode <vanilla|bc|clear>          operator: switch advancement mode
+/ninelives datapack status|install          operator: check or install BACAP (explicit consent)
+/ninelives config reload                    operator: reload config/ninelives.json
 ```
 
-## Configuration
+<div align="center"><img src="https://raw.githubusercontent.com/reystin/nine-lives/main/docs/images/ui/divider.png" alt="" width="680"></div>
 
-Server: `config/ninelives.json` — advancements per life, hard list, super challenges,
-BACAP tab root, respawn protection, default mode, server messages language (en/ru),
-download allow-list, vanilla fallback on install failure.
+<img src="https://raw.githubusercontent.com/reystin/nine-lives/main/docs/images/ui/hdr_ru_short.png" alt="По-русски" height="32">
 
-Client (full build): `config/ninelives-client.json` — HUD, animations, particles,
-color vignette, sounds, UI scale.
+<div align="center">
+  <img src="https://raw.githubusercontent.com/reystin/nine-lives/main/docs/images/ui/features_ru.png" alt="Возможности Nine Lives на русском" width="100%">
+</div>
 
-## Links
+<br>
 
-- Source code and issues: {{GITHUB}}
-- License: MIT
+**Все игроки начинают с пол-сердца здоровья** (на 50% достижений открывается целое сердце). Жизни зарабатываются достижениями в ванильном режиме или с датапаком **Blaze and Caves (BACAP)** (установка с Modrinth только после явного подтверждения), тратятся на смерть и передаются друзьям. В моде 8 настраиваемых **3D-бейджей над скином** с ночным свечением и живым анимированным огоньком 80%, интеграция с **Better Advancements** и серверная сборка (`ninelives-server`) для игры с ванильного клиента.
 
 ---
 
-## По-русски
-
-**Все игроки начинают с пол-сердца здоровья (на 50% достижений открывается целое
-сердце). Жизни зарабатываются достижениями, тратятся на смерть и передаются друзьям.**
-
-Fabric-мод для **Minecraft 26.3** с поддержкой ванильных достижений, **Blaze and Caves**
-(автоустановка с Modrinth по SHA-1), **Better Advancements**, собственной вкладкой
-достижений `Nine Lives` (20–100% + 3 особых испытания), 8 анимированными пиксельными
-бейджами в Tab, плавным прыжком к узлу в древе достижений, компактными HUD-анимациями
-вместо угловых тостов, отдельной настройкой цветной виньетки и выбором режима на 100%
-(**Простой режим** — полное отключение мода — или **Мастер пол-сердца** с `∞` жизней,
-Эгидой Мастера и `+12%` скорости и копания).
-
-Серверная сборка (`ninelives-server`) позволяет играть с ванильным клиентом без
-установки мода игроками. Лицензия MIT.
+Source & issues: {{GITHUB}} · License: MIT  
+<sub>Note: AI tools were used during development and for promotional banners. / Примечание: при разработке и создании части графики использовалась нейросеть.</sub>

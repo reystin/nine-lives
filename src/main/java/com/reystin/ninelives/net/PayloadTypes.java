@@ -126,6 +126,20 @@ public final class PayloadTypes {
 		}
 	}
 
+	/** Явное подтверждение пользователем загрузки датапака BACAP с Modrinth. */
+	public record DatapackInstallPayload() implements CustomPacketPayload {
+		public static final DatapackInstallPayload INSTANCE = new DatapackInstallPayload();
+		public static final CustomPacketPayload.Type<DatapackInstallPayload> TYPE =
+				new CustomPacketPayload.Type<>(id("datapack_install"));
+		public static final StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, DatapackInstallPayload> CODEC =
+				StreamCodec.unit(INSTANCE);
+
+		@Override
+		public CustomPacketPayload.Type<DatapackInstallPayload> type() {
+			return TYPE;
+		}
+	}
+
 	// =====================================================================
 	// S2C: сервер -> клиент с модом
 	// =====================================================================
@@ -352,11 +366,12 @@ public final class PayloadTypes {
 	}
 
 	/**
-	 * Прогресс установки BACAP: 5=подготовка, 0=скачивание, 1=проверка,
+	 * Прогресс установки BACAP: 6=запрос согласия, 5=подготовка, 0=скачивание, 1=проверка,
 	 * 2=включение, 3=готово, 4=ошибка.
 	 */
 	public record DownloadProgressPayload(int stage, int percent, String errorKey, String errorDetail)
 			implements CustomPacketPayload {
+		public static final int STAGE_PROMPT = 6;
 		public static final int STAGE_PREPARING = 5;
 		public static final int STAGE_DOWNLOADING = 0;
 		public static final int STAGE_VERIFYING = 1;

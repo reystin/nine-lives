@@ -704,6 +704,26 @@ public class NineLivesGameTests {
 		helper.succeed();
 	}
 
+	/** Выбор режима BACAP и вход хоста НЕ должны запускать скачивание без явного согласия пользователя (требование Modrinth). */
+	@GameTest
+	public void bacapModeActivationDoesNotAutoDownloadWithoutConsent(GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		ServerPlayer host = player(helper);
+		server.getPlayerList().op(host.nameAndId());
+		com.reystin.ninelives.bacap.BacapInstaller.resetSession();
+		try {
+			ModeManager.setMode(server, com.reystin.ninelives.core.Mode.BACAP);
+			isFalse(helper, com.reystin.ninelives.bacap.BacapInstaller.isInstalling(),
+					"ModeManager.setMode(BACAP) must NOT start downloading without explicit user consent");
+			com.reystin.ninelives.bacap.BacapInstaller.ensureInstalled(server, host, new java.util.HashSet<>());
+			isFalse(helper, com.reystin.ninelives.bacap.BacapInstaller.isInstalling(),
+					"BacapInstaller.ensureInstalled on join must NOT start downloading without explicit user consent");
+		} finally {
+			ModeManager.setMode(server, com.reystin.ninelives.core.Mode.VANILLA);
+		}
+		helper.succeed();
+	}
+
 	// ===== 1.2.0: кастомные достижения, веха 50% (1❤), бейджи, выбор 100%, Эгида Мастера =====
 
 	private static void awardAllCriteria(ServerPlayer p, AdvancementHolder h) {

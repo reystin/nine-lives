@@ -8,8 +8,8 @@ badges** you can customize and show off to everyone on the server.
 
 | Build | File | Where to install |
 |---|---|---|
-| **Full** (client + server) | `ninelives-1.2.1+mc26.3.jar` | Server **and every player**, or `mods/` in singleplayer. Includes full UI, HUD, and 3D overhead badges. |
-| **Server-only** | `ninelives-server-1.2.1+mc26.3.jar` | **Server only.** Vanilla clients join seamlessly with Tab lives, badge glyphs, 3D particles, chat, action bar, and titles. |
+| **Full** (client + server) | `ninelives-1.2.2+mc26.3.jar` | Server **and every player**, or `mods/` in singleplayer. Includes full UI, HUD, and 3D overhead badges. |
+| **Server-only** | `ninelives-server-1.2.2+mc26.3.jar` | **Server only.** Vanilla clients join seamlessly with Tab lives, badge glyphs, 3D particles, chat, action bar, and titles. |
 
 Requirements: Minecraft **26.3**, Fabric Loader **0.20.1+**, Fabric API, Java **25**.
 Mod Menu and Better Advancements are optional.
@@ -25,6 +25,13 @@ Mod Menu and Better Advancements are optional.
 - **Smooth click-to-jump** into vanilla **Advancements** or **Better Advancements**, live search bar, compact HUD float animations, and an independent **Color vignette** toggle.
 
 ## Changelog
+
+### 1.2.2 — Explicit BACAP download consent & Yami pixel-art page kit
+
+- **Explicit Informed Consent for BACAP Downloads (Modrinth Safety Compliance):**
+  - Removed automatic background BACAP downloading when selecting Blaze and Caves mode or joining a world with a missing datapack (`BacapInstaller.onModeActivated`, `BacapInstaller.ensureInstalled`).
+  - Added an explicit consent confirmation screen (`DatapackDialogScreen.confirmScreen`, `DownloadProgressPayload.STAGE_PROMPT`, `DatapackInstallPayload`) displaying the download source (`modrinth.com`), SHA-1 hash verification, destination (`world/datapacks/`), a clickable Modrinth page link, and explicit **Download** / **Cancel** buttons (with clickable chat prompt for vanilla clients). No network download initiates until the user explicitly confirms or runs `/ninelives datapack install`.
+  - Expanded Fabric GameTest suite to **66 passing tests** with `bacapModeActivationDoesNotAutoDownloadWithoutConsent`.
 
 ### 1.2.1 — 3D badge visual & VFX overhaul, animated 80% flame, night emissive fix & OP badge command
 

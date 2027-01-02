@@ -1,3 +1,12 @@
+## 1.2.2 — Explicit BACAP download consent, 3D badge overhaul & animated 80% flame
+
+- **Explicit Informed Consent for BACAP Downloads:** Selecting Blaze and Caves mode or joining a world without the datapack no longer starts any automatic download. Modded hosts/operators see a dedicated confirmation dialog naming the Modrinth source, SHA-1 verification, and `world/datapacks/` destination with explicit **Download** and **Cancel** buttons (vanilla clients get a clickable chat confirmation prompt).
+- **3D Badge Visual & Lighting Upgrade:** Upgraded `badges_3d.png` with 5-tone hue-shifted palettes and crisp Minecraft bevels, alpha-graded `badges_3d_emissive.png`, soft radial billboard glow halo (`badge_glow.png`), dynamic X/Z tilt, rising fading `SPARKLES` diamonds, thicker z-fighting-free halo rings, and deeper multi-layer extrusions on **Master Crown**, **Heartkeeper**, and **Cheated Death**.
+- **Redesigned 80% Badge (`tier_80`):** Replaced the static lantern/rods with a living animated 3D teardrop flame with swaying tongues, pulsing golden-white core, and rising spiraling embers.
+- **Night Emissive Fix:** Fixed `ModelPart.isEmpty()` ignoring child parts in Minecraft 26.3 so emissive glow renders properly at night across all 8 badges.
+- **New OP Command:** Added `/ninelives badge give [player] <id|all>` to unlock one or all 8 badges.
+- **Verification:** Expanded Fabric GameTest suite to **66 passing tests**.
+
 ## 1.2.1 — 3D badge visual & VFX overhaul, animated 80% flame & OP badge command
 
 - **3D Badge Visual & Lighting Upgrade:** upgraded `badges_3d.png` with 5-tone hue-shifted palettes and crisp Minecraft bevels, alpha-graded `badges_3d_emissive.png`, soft radial billboard glow halo (`badge_glow.png`), dynamic X/Z tilt, rising fading `SPARKLES` diamonds, thicker z-fighting-free halo rings, and deeper multi-layer extrusions on **Master Crown**, **Heartkeeper**, and **Cheated Death**.

@@ -31,7 +31,7 @@ public final class ModeManager {
 		WorldState state = WorldStateHolder.get(server);
 		state.setMode(mode.id);
 		if (mode == Mode.BACAP) {
-			// Явный выбор режима = согласие на установку: без отдельного диалога.
+			// Включает уже установленный пак или показывает диалог явного согласия на загрузку с Modrinth.
 			BacapInstaller.onModeActivated(server);
 		}
 		// После смены режима уже полученные достижения нового пространства имён

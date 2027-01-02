@@ -768,7 +768,12 @@ public final class Showcase {
 					log("auto-bacap: BACAP mode select sent");
 				}
 				if (tick >= 20) {
-					if (ClientState.downloadStage >= 0
+					if (ClientState.downloadStage == PayloadTypes.DownloadProgressPayload.STAGE_PROMPT) {
+						log("auto-bacap: consent prompt received, confirming install");
+						ClientState.downloadStage = PayloadTypes.DownloadProgressPayload.STAGE_PREPARING;
+						ClientPlayNetworking.send(PayloadTypes.DatapackInstallPayload.INSTANCE);
+						next();
+					} else if (ClientState.downloadStage >= 0
 							|| ClientState.downloadStage == PayloadTypes.DownloadProgressPayload.STAGE_ERROR) {
 						log("auto-bacap: install stage " + ClientState.downloadStage);
 						next();

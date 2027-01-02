@@ -203,6 +203,13 @@ public final class CommonEvents {
 					: CompletionState.OPTED_OUT;
 			LivesManager.setCompletionState(player, target);
 		});
+		ServerPlayNetworking.registerGlobalReceiver(PayloadTypes.DatapackInstallPayload.TYPE, (payload, context) -> {
+			ServerPlayer player = context.player();
+			MinecraftServer server = NineLives.serverOf(player);
+			if (server != null && ServerMessages.isPrompter(player)) {
+				BacapInstaller.startInstall(server, player);
+			}
+		});
 	}
 
 	// =====================================================================

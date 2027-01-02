@@ -34,6 +34,11 @@ public final class Clickables {
 		return button("ninelives.cmd.info.give_button", "/ninelives give " + playerName + " 1", ChatFormatting.GOLD);
 	}
 
+	/** Кнопки согласия на скачивание BACAP для ванильных клиентов (подставляет команду в чат). */
+	public static Component datapackInstallButtons() {
+		return button("ninelives.datapack.confirm_btn", "/ninelives datapack install", ChatFormatting.GOLD);
+	}
+
 	private static MutableComponent button(String key, String command, ChatFormatting color) {
 		return Component.literal("  ").withStyle(ChatFormatting.BLACK)
 				.append(ServerMessages.tr(key).copy()

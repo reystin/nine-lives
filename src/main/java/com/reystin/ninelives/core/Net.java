@@ -31,6 +31,7 @@ public final class Net {
 		PayloadTypeRegistry.serverboundPlay().register(PayloadTypes.SelectBadgePayload.TYPE, PayloadTypes.SelectBadgePayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(PayloadTypes.SetBadgeStylePayload.TYPE, PayloadTypes.SetBadgeStylePayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(PayloadTypes.CompletionChoicePayload.TYPE, PayloadTypes.CompletionChoicePayload.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(PayloadTypes.DatapackInstallPayload.TYPE, PayloadTypes.DatapackInstallPayload.CODEC);
 		// S2C
 		PayloadTypeRegistry.clientboundPlay().register(PayloadTypes.SyncPayload.TYPE, PayloadTypes.SyncPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(PayloadTypes.ScreenDataPayload.TYPE, PayloadTypes.ScreenDataPayload.CODEC);
