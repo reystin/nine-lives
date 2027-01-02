@@ -41,18 +41,53 @@ public final class Showcase {
 	private static final boolean ENABLED = Boolean.getBoolean("ninelives.showcase");
 	/** Отдельный сценарий: выбор BACAP → реальная авто-установка с Modrinth. */
 	private static final boolean AUTO_BACAP = Boolean.getBoolean("ninelives.showcase.bacap");
+	/** Студийная фотозона день/ночь для всех 8 3D-бейджей (активируется -Dninelives.photozone=true или одноразовым файлом-триггером). */
+	private static final boolean PHOTOZONE = Boolean.getBoolean("ninelives.photozone") || consumePhotoZoneTrigger();
 	private static int tick;
 	private static int phase;
 	private static boolean wasInLevel;
-	private static final String WORLD = AUTO_BACAP
-			? "nlbacap" + (System.currentTimeMillis() / 1000) : "nlshowcase";
+	private static final String WORLD = PHOTOZONE
+			? "nlphotozone"
+			: (AUTO_BACAP ? "nlbacap" + (System.currentTimeMillis() / 1000) : "nlshowcase");
+
+	private record PhotoShot(String file, String badgeId, BadgeStyle style, int waitTicks) {
+	}
+
+	private static final java.util.List<PhotoShot> PHOTO_SHOTS = java.util.List.of(
+			new PhotoShot("tier_20", Badge.TIER_20.id, new BadgeStyle(BadgeStyle.Position.ABOVE_HEAD, BadgeStyle.Effect.SPARKLES, 0.0f, 1.15f, 1.0f, true), 14),
+			new PhotoShot("tier_40", Badge.TIER_40.id, new BadgeStyle(BadgeStyle.Position.ABOVE_HEAD, BadgeStyle.Effect.SPARKLES, 0.0f, 1.15f, 1.0f, true), 14),
+			new PhotoShot("tier_60", Badge.TIER_60.id, new BadgeStyle(BadgeStyle.Position.ABOVE_HEAD, BadgeStyle.Effect.SPARKLES, 0.0f, 1.15f, 1.0f, true), 14),
+			new PhotoShot("tier_80_f1", Badge.TIER_80.id, new BadgeStyle(BadgeStyle.Position.ABOVE_HEAD, BadgeStyle.Effect.SPARKLES, 0.0f, 1.15f, 1.0f, true), 14),
+			new PhotoShot("tier_80_f2", Badge.TIER_80.id, new BadgeStyle(BadgeStyle.Position.ABOVE_HEAD, BadgeStyle.Effect.SPARKLES, 0.0f, 1.15f, 1.0f, true), 10),
+			new PhotoShot("tier_80_f3", Badge.TIER_80.id, new BadgeStyle(BadgeStyle.Position.ABOVE_HEAD, BadgeStyle.Effect.SPARKLES, 0.0f, 1.15f, 1.0f, true), 10),
+			new PhotoShot("tier_100", Badge.TIER_100.id, new BadgeStyle(BadgeStyle.Position.ABOVE_HEAD, BadgeStyle.Effect.HALO_RING, 0.0f, 1.10f, 1.0f, true), 14),
+			new PhotoShot("heartkeeper", Badge.HEARTKEEPER.id, new BadgeStyle(BadgeStyle.Position.ABOVE_HEAD, BadgeStyle.Effect.ORBIT_RUNES, 0.0f, 1.10f, 1.0f, true), 14),
+			new PhotoShot("dragon_slayer", Badge.DRAGON_SLAYER.id, new BadgeStyle(BadgeStyle.Position.ABOVE_HEAD, BadgeStyle.Effect.SPARKLES, 0.0f, 1.15f, 1.0f, true), 14),
+			new PhotoShot("cheated_death", Badge.CHEATED_DEATH.id, new BadgeStyle(BadgeStyle.Position.ABOVE_HEAD, BadgeStyle.Effect.SPARKLES, 0.0f, 1.15f, 1.0f, true), 14)
+	);
+	private static int photoIdx;
+	private static boolean photoNight;
+	private static CameraType prevCameraType;
 
 	private Showcase() {
 	}
 
+	private static boolean consumePhotoZoneTrigger() {
+		try {
+			java.nio.file.Path trigger = net.fabricmc.loader.api.FabricLoader.getInstance()
+					.getGameDir().resolve("ninelives_photozone.trigger");
+			if (java.nio.file.Files.exists(trigger)) {
+				java.nio.file.Files.deleteIfExists(trigger);
+				return true;
+			}
+		} catch (Exception ignored) {
+		}
+		return false;
+	}
+
 	public static void init() {
-		if (!ENABLED) return;
-		NineLives.LOGGER.info("[Nine Lives] SHOWCASE mode enabled");
+		if (!ENABLED && !PHOTOZONE) return;
+		NineLives.LOGGER.info("[Nine Lives] {} mode enabled", PHOTOZONE ? "PHOTOZONE" : "SHOWCASE");
 		ClientTickEvents.END_CLIENT_TICK.register(Showcase::tick);
 	}
 
@@ -69,12 +104,25 @@ public final class Showcase {
 				var screen = mc.gui.screen();
 				if (screen instanceof net.minecraft.client.gui.screens.AccessibilityOnboardingScreen onboarding) {
 					onboarding.onClose();
+				} else if (PHOTOZONE && screen != null && !(screen instanceof TitleScreen)
+						&& (screen.getClass().getName().toLowerCase(java.util.Locale.ROOT).contains("modernfix")
+								|| screen.getTitle().getString().toLowerCase(java.util.Locale.ROOT).contains("modernfix"))) {
+					NineLives.LOGGER.info("[Nine Lives] photozone: dismissing startup warning screen {} ({})",
+							screen.getClass().getSimpleName(), screen.getTitle().getString());
+					screen.onClose();
+					if (mc.gui.screen() == screen) {
+						mc.gui.setScreen(new TitleScreen());
+					}
 				} else if (screen instanceof TitleScreen) {
 					NineLives.LOGGER.info("[Nine Lives] showcase: creating world {}", WORLD);
+					GameType gt = PHOTOZONE ? GameType.CREATIVE : GameType.SURVIVAL;
 					mc.createWorldOpenFlows().createFreshLevel(WORLD,
-							new LevelSettings(WORLD, GameType.SURVIVAL, LevelSettings.DifficultySettings.DEFAULT, true, WorldDataConfiguration.DEFAULT),
-							new WorldOptions("ninelives".hashCode(), true, false),
-							WorldPresets::createNormalWorldDimensions,
+							new LevelSettings(WORLD, gt, LevelSettings.DifficultySettings.DEFAULT, true, WorldDataConfiguration.DEFAULT),
+							new WorldOptions("ninelives".hashCode(), !PHOTOZONE, false),
+							PHOTOZONE
+									? registries -> registries.lookupOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET)
+											.getOrThrow(WorldPresets.FLAT).value().createWorldDimensions()
+									: WorldPresets::createNormalWorldDimensions,
 							screen);
 				}
 			}
@@ -89,6 +137,11 @@ public final class Showcase {
 		if ((current instanceof ModeSelectScreen && phase < 8)
 				|| (inLevel && current instanceof net.minecraft.client.gui.screens.PauseScreen)) {
 			mc.gui.setScreen(null);
+		}
+
+		if (PHOTOZONE) {
+			tickPhotoZone(mc, server);
+			return;
 		}
 
 		if (AUTO_BACAP) {
@@ -357,6 +410,99 @@ public final class Showcase {
 		}
 	}
 
+	/**
+	 * Студийная фотозона день/ночь: строит чистую площадку на y=180 в суперплоском мире, фиксирует ясную погоду,
+	 * снимает все 8 бейджей днём (6000) и ночью (18000), включая 3 кадра анимации пламени TIER_80.
+	 */
+	private static void tickPhotoZone(Minecraft mc, MinecraftServer server) {
+		switch (phase) {
+			case 0 -> {
+				if (tick == 10) {
+					prevCameraType = mc.options.getCameraType();
+					cmd(server, "ninelives mode vanilla");
+					cmd(server, "difficulty peaceful");
+					cmd(server, "weather clear 999999");
+					cmd(server, "time set 6000");
+					// Чистая подиумная площадка высоко в небе (y=180, чистое небо на фоне днём и ночью).
+					int px = mc.player.getBlockX();
+					int pz = mc.player.getBlockZ();
+					cmd(server, String.format(java.util.Locale.ROOT,
+							"fill %d 179 %d %d 179 %d minecraft:polished_deepslate",
+							px - 5, pz - 5, px + 5, pz + 5));
+					cmd(server, String.format(java.util.Locale.ROOT,
+							"fill %d 180 %d %d 188 %d minecraft:air",
+							px - 5, pz - 5, px + 5, pz + 5));
+					String playerName = mc.player.getGameProfile().name();
+					cmd(server, "gamemode creative " + playerName);
+					cmd(server, "ninelives badge give " + playerName + " all");
+				}
+				if (tick == 16) {
+					int px = mc.player.getBlockX();
+					int pz = mc.player.getBlockZ();
+					String playerName = mc.player.getGameProfile().name();
+					cmd(server, String.format(java.util.Locale.ROOT,
+							"tp %s %.1f 180.0 %.1f 180 6", playerName, px + 0.5, pz + 0.5));
+					mc.player.setYRot(180.0f);
+					mc.player.setYBodyRot(180.0f);
+					mc.player.setYHeadRot(180.0f);
+					mc.player.setXRot(6.0f);
+					mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+				}
+				// Ждём, пока игрок уверенно встанет на студийную платформу (y=180) перед первым кадром.
+				if (tick >= 36 && ((mc.player.onGround() && mc.player.getY() >= 179.0) || tick >= 90)) {
+					photoIdx = 0;
+					photoNight = false;
+					log("photozone: studio ready on y=" + String.format(java.util.Locale.ROOT, "%.1f", mc.player.getY()) + " (DAY)");
+					next();
+				}
+			}
+			case 1 -> {
+				cleanOverlays(mc);
+				parkCursor(mc);
+				ClientState.hudFloats.clear();
+				mc.player.setYRot(180.0f);
+				mc.player.setYBodyRot(180.0f);
+				mc.player.setYHeadRot(180.0f);
+				mc.player.setXRot(6.0f);
+				if (tick == 1) {
+					PhotoShot shot = PHOTO_SHOTS.get(photoIdx);
+					ClientPlayBridge.selectBadge(shot.badgeId());
+					ClientPlayBridge.setBadgeStyle(shot.style());
+				}
+				PhotoShot shot = PHOTO_SHOTS.get(photoIdx);
+				// Даём чуть больше времени на первый кадр после смены времени суток, чтобы свет/небо стабилизировались.
+				int targetTicks = (photoIdx == 0) ? Math.max(30, shot.waitTicks()) : shot.waitTicks();
+				if (tick >= targetTicks) {
+					String prefix = photoNight ? "nl_photo_night_" : "nl_photo_day_";
+					snap(mc, prefix + shot.file());
+					log("photozone: snapped " + prefix + shot.file());
+					photoIdx++;
+					tick = 0;
+					if (photoIdx >= PHOTO_SHOTS.size()) {
+						if (!photoNight) {
+							photoNight = true;
+							photoIdx = 0;
+							cmd(server, "time set 18000");
+							log("photozone: switching to NIGHT (18000)");
+						} else {
+							next();
+						}
+					}
+				}
+			}
+			case 2 -> {
+				// Ждём завершения асинхронной записи последнего PNG и возвращаем камеру игрока.
+				if (tick >= 20) {
+					mc.options.setCameraType(prevCameraType != null ? prevCameraType : CameraType.FIRST_PERSON);
+					ClientPlayBridge.setBadgeStyle(BadgeStyle.DEFAULT);
+					log("photozone: done, stopping");
+					mc.stop();
+				}
+			}
+			default -> mc.stop();
+		}
+	}
+
 	/** Сценарий авто-установки: выбор BACAP пакетом, ожидание загрузки, проверка экрана. */
 	private static void tickAutoBacap(Minecraft mc, MinecraftServer server) {
 		switch (phase) {
@@ -509,12 +655,12 @@ public final class Showcase {
 		mc.player.connection.sendCommand(command);
 	}
 
-	/** Команда на интегрированном сервере от имени консоли (уровень 4). */
+	/** Команда на интегрированном сервере от имени консоли (уровень 4), строго на серверном потоке. */
 	private static void cmd(MinecraftServer server, String command) {
-		server.getCommands().performPrefixedCommand(
+		server.execute(() -> server.getCommands().performPrefixedCommand(
 				server.createCommandSourceStack()
 						.withPermission(net.minecraft.server.permissions.LevelBasedPermissionSet.OWNER),
-				command);
+				command));
 	}
 
 	private static void snap(Minecraft mc, String name) {

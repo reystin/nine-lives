@@ -1446,4 +1446,52 @@ public class NineLivesGameTests {
 		}
 		helper.succeed();
 	}
+
+	/** Математика живого анимированного пламени (TIER_80): пульсация ядра, языки пламени и взлетающие угольки. */
+	@GameTest
+	public void badgeVfxMathAnimatedFlameTonguesAndEmbers(GameTestHelper helper) {
+		// Статика при выключенной анимации / spinSpeed == 0
+		eq(helper, 1.0f, com.reystin.ninelives.core.BadgeVfxMath.flamePulseScale(50.0f, false), "frozen core pulse is 1.0");
+		for (int i = 0; i < 4; i++) {
+			float syA = com.reystin.ninelives.core.BadgeVfxMath.flameTongueScaleY(0.0f, i, false);
+			float syB = com.reystin.ninelives.core.BadgeVfxMath.flameTongueScaleY(200.0f, i, false);
+			eq(helper, syA, syB, "frozen tongue scaleY must stay constant");
+			isTrue(helper, syA >= 0.75f && syA <= 1.20f, "frozen tongue scaleY readable, got " + syA);
+		}
+
+		// Динамика при включённой анимации: пульсация ядра, разные фазы языков, циклические угольки
+		boolean pulseMoved = false;
+		boolean tongueMoved = false;
+		boolean swayMoved = false;
+		float p0 = com.reystin.ninelives.core.BadgeVfxMath.flamePulseScale(0.0f, true);
+		float t0 = com.reystin.ninelives.core.BadgeVfxMath.flameTongueScaleY(0.0f, 0, true);
+		float s0 = com.reystin.ninelives.core.BadgeVfxMath.flameTongueSwayRad(0.0f, 0, true);
+		for (int tick = 0; tick <= 60; tick += 3) {
+			float p = com.reystin.ninelives.core.BadgeVfxMath.flamePulseScale(tick, true);
+			float ty = com.reystin.ninelives.core.BadgeVfxMath.flameTongueScaleY(tick, 0, true);
+			float sw = com.reystin.ninelives.core.BadgeVfxMath.flameTongueSwayRad(tick, 0, true);
+			isTrue(helper, p >= 0.85f && p <= 1.20f, "core pulse in safe bounds, got " + p);
+			isTrue(helper, ty >= 0.60f && ty <= 1.35f, "tongue scaleY in safe bounds, got " + ty);
+			isTrue(helper, Math.abs(sw) <= 0.30f, "tongue sway bounded, got " + sw);
+			if (Math.abs(p - p0) > 0.08f) pulseMoved = true;
+			if (Math.abs(ty - t0) > 0.15f) tongueMoved = true;
+			if (Math.abs(sw - s0) > 0.10f) swayMoved = true;
+		}
+		isTrue(helper, pulseMoved && tongueMoved && swayMoved, "animated flame must pulse, lick, and sway");
+
+		// Соседние языки пламени не двигаются синхронно (разнесены по фазе)
+		float t0a = com.reystin.ninelives.core.BadgeVfxMath.flameTongueScaleY(7.0f, 0, true);
+		float t1a = com.reystin.ninelives.core.BadgeVfxMath.flameTongueScaleY(7.0f, 1, true);
+		isTrue(helper, Math.abs(t0a - t1a) > 0.05f, "adjacent flame tongues should be out of phase");
+
+		// Взлетающие угольки: [0, 1), статика видима, динамика движется
+		for (int i = 0; i < 3; i++) {
+			float ef = com.reystin.ninelives.core.BadgeVfxMath.flameEmberPhase(99.0f, i, 3, false);
+			eq(helper, ef, com.reystin.ninelives.core.BadgeVfxMath.flameEmberPhase(0.0f, i, 3, false), "frozen ember phase constant");
+			isTrue(helper, com.reystin.ninelives.core.BadgeVfxMath.sparkleScale(ef) > 0.40f, "frozen ember stays visible");
+			float ea = com.reystin.ninelives.core.BadgeVfxMath.flameEmberPhase(-15.0f, i, 3, true);
+			isTrue(helper, ea >= 0.0f && ea < 1.0f, "ember phase wraps cleanly into [0,1)");
+		}
+		helper.succeed();
+	}
 }

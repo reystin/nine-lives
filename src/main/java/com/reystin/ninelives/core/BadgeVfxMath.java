@@ -87,6 +87,49 @@ public final class BadgeVfxMath {
 		return configAnimations && Float.isFinite(spinSpeed) && spinSpeed > 0.0f;
 	}
 
+	/** Пульсация раскалённого ядра пламени ({@code TIER_80}) в диапазоне ~{@code [0.90, 1.12]}. */
+	public static float flamePulseScale(float timeTicks, boolean animate) {
+		if (!animate) return 1.0f;
+		return 1.01f + 0.11f * (float) Math.sin(timeTicks * 0.31);
+	}
+
+	/** Вертикальное вытягивание отдельного языка пламени (разные фазы для живого мерцания). */
+	public static float flameTongueScaleY(float timeTicks, int tongueIndex, boolean animate) {
+		int idx = ((tongueIndex % 4) + 4) % 4;
+		if (!animate) {
+			return 0.88f + idx * 0.08f;
+		}
+		double phase = idx * 1.57079632679 + idx * 0.35;
+		double speed = 0.34 + idx * 0.045;
+		double wave = Math.sin(timeTicks * speed + phase) * 0.72
+				+ Math.sin(timeTicks * (speed * 1.85) + phase * 1.7) * 0.28;
+		return (float) (0.98 + 0.24 * wave);
+	}
+
+	/** Органичное покачивание языка пламени (радианы) для эффекта живого огня. */
+	public static float flameTongueSwayRad(float timeTicks, int tongueIndex, boolean animate) {
+		int idx = ((tongueIndex % 4) + 4) % 4;
+		if (!animate) {
+			return (idx % 2 == 0 ? 0.10f : -0.10f);
+		}
+		double phase = idx * 1.85 + 0.4;
+		double speed = 0.28 + idx * 0.035;
+		return (float) (Math.sin(timeTicks * speed + phase) * 0.20);
+	}
+
+	/** Циклическая фаза взлетающего из пламени уголька в {@code [0, 1)}. */
+	public static float flameEmberPhase(float timeTicks, int emberIndex, int count, boolean animate) {
+		int safeCount = Math.max(1, count);
+		int safeIdx = ((emberIndex % safeCount) + safeCount) % safeCount;
+		if (!animate) {
+			return 0.25f + (safeIdx + 0.5f) * (0.50f / safeCount);
+		}
+		float raw = timeTicks * 0.052f + safeIdx * (1.0f / safeCount);
+		float wrapped = raw % 1.0f;
+		if (wrapped < 0.0f) wrapped += 1.0f;
+		return wrapped >= 1.0f ? 0.0f : wrapped;
+	}
+
 	private static float clamp01(float value) {
 		if (!Float.isFinite(value)) return 0.0f;
 		return Math.max(0.0f, Math.min(1.0f, value));

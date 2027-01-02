@@ -74,12 +74,33 @@ public final class Badge3DModels {
 		void apply(ModelPart root, ModelPart emissiveRoot, float timeTicks, boolean animate);
 	}
 
-	public record BadgeRig(ModelPart root, ModelPart emissiveRoot, Palette palette, RigAnimator animator) {
+	public record BadgeRig(
+			ModelPart root,
+			ModelPart emissiveRoot,
+			boolean hasEmissive,
+			boolean selfLit,
+			Palette palette,
+			RigAnimator animator
+	) {
 		public void applyAnimation(float timeTicks, boolean animate) {
 			if (animator != null) {
 				animator.apply(root, emissiveRoot, timeTicks, animate);
 			}
 		}
+	}
+
+	private static BadgeRig buildRig(MeshDefinition solid, MeshDefinition em, Palette palette, RigAnimator animator) {
+		return buildRig(solid, em, palette, animator, false);
+	}
+
+	private static BadgeRig buildRig(MeshDefinition solid, MeshDefinition em, Palette palette,
+			RigAnimator animator, boolean selfLit) {
+		ModelPart solidRoot = bake(solid);
+		ModelPart emRoot = bake(em);
+		// ModelPart.isEmpty() проверяет только кубы корневого узла и игнорирует дочерние части!
+		// Проверяем всю иерархию через getAllParts(), чтобы emissive-детали реально рендерились.
+		boolean hasEmissive = emRoot.getAllParts().stream().anyMatch(part -> !part.isEmpty());
+		return new BadgeRig(solidRoot, emRoot, hasEmissive, selfLit, palette, animator);
 	}
 
 	private static void ensureInit() {
@@ -148,7 +169,7 @@ public final class Badge3DModels {
 				.texOffs(U_STAR_CORE, V_STAR_CORE).addBox(-2.6f, -0.7f, -1.1f, 5.2f, 1.4f, 2.2f, GLOW_PUSH),
 				PartPose.ZERO);
 
-		return new BadgeRig(bake(solid), bake(em), new Palette(0xFFFFE6A3, 0xFFE89B4C), null);
+		return buildRig(solid, em, new Palette(0xFFFFE6A3, 0xFFE89B4C), null);
 	}
 
 	// =====================================================================
@@ -172,7 +193,7 @@ public final class Badge3DModels {
 				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(-0.7f, -4.8f, -0.6f, 1.4f, 9.6f, 1.2f, GLOW_PUSH),
 				tilt);
 
-		return new BadgeRig(bake(solid), bake(em), new Palette(0xFF50F290, 0xFFB8FFD0), null);
+		return buildRig(solid, em, new Palette(0xFF50F290, 0xFFB8FFD0), null);
 	}
 
 	// =====================================================================
@@ -200,7 +221,7 @@ public final class Badge3DModels {
 		addAmethystShard(sr, er, "front", 0.3f, 3.3f, -1.0f, -0.52f, 0.15f, 0.18f, 1.6f, 4.2f);
 		addAmethystShard(sr, er, "back", -0.4f, 3.3f, 1.1f, 0.50f, -0.15f, -0.18f, 1.6f, 4.2f);
 
-		return new BadgeRig(bake(solid), bake(em), new Palette(0xFFC98BFF, 0xFFF0D4FF), null);
+		return buildRig(solid, em, new Palette(0xFFC98BFF, 0xFFF0D4FF), null);
 	}
 
 	private static void addAmethystShard(PartDefinition solidRoot, PartDefinition emRoot,
@@ -222,7 +243,7 @@ public final class Badge3DModels {
 	}
 
 	// =====================================================================
-	// 4. TIER_80 — Пламя ифрита (огненное ядро + 3 орбитальных стержня)
+	// 4. TIER_80 — Живой анимированный огонёк (каплевидное пламя + танцующие языки + угольки)
 	// =====================================================================
 
 	private static BadgeRig buildTier80() {
@@ -231,49 +252,146 @@ public final class Badge3DModels {
 		MeshDefinition em = new MeshDefinition();
 		PartDefinition er = em.getRoot();
 
-		CubeListBuilder fireBody = CubeListBuilder.create()
-				.texOffs(U_BLAZE_FIRE, V_BLAZE_FIRE).addBox(-2.2f, -1.6f, -2.2f, 4.4f, 4.4f, 4.4f)
-				.texOffs(U_BLAZE_FIRE, V_BLAZE_FIRE).addBox(-1.6f, -3.4f, -1.6f, 3.2f, 2.2f, 3.2f)
-				.texOffs(U_BLAZE_CORE, V_BLAZE_CORE).addBox(-1.0f, -4.9f, -1.0f, 2.0f, 2.0f, 2.0f)
-				.texOffs(U_BLAZE_CORE, V_BLAZE_CORE).addBox(-1.4f, -0.8f, -2.5f, 2.8f, 2.8f, 5.0f)
-				.texOffs(U_BLAZE_CORE, V_BLAZE_CORE).addBox(-2.5f, -0.8f, -1.4f, 5.0f, 2.8f, 2.8f);
-		sr.addOrReplaceChild("flame", fireBody, PartPose.ZERO);
+		// Стройная каплевидная основа огня (плавное узкое донышко, гранёный корпус, сужение кверху)
+		CubeListBuilder baseFlame = CubeListBuilder.create()
+				.texOffs(U_BLAZE_FIRE, V_BLAZE_FIRE).addBox(-0.85f, 2.05f, -0.85f, 1.70f, 0.70f, 1.70f)
+				.texOffs(U_BLAZE_FIRE, V_BLAZE_FIRE).addBox(-1.50f, 0.45f, -1.05f, 3.00f, 1.65f, 2.10f)
+				.texOffs(U_BLAZE_FIRE, V_BLAZE_FIRE).addBox(-1.05f, 0.45f, -1.50f, 2.10f, 1.65f, 3.00f)
+				.texOffs(U_BLAZE_FIRE, V_BLAZE_FIRE).addBox(-1.12f, -1.25f, -1.12f, 2.24f, 1.75f, 2.24f);
+		sr.addOrReplaceChild("base_flame", baseFlame, PartPose.ZERO);
 
-		CubeListBuilder fireGlow = CubeListBuilder.create()
-				.texOffs(U_BLAZE_FIRE, V_BLAZE_FIRE).addBox(-2.2f, -1.6f, -2.2f, 4.4f, 4.4f, 4.4f, GLOW_PUSH)
-				.texOffs(U_BLAZE_FIRE, V_BLAZE_FIRE).addBox(-1.6f, -3.4f, -1.6f, 3.2f, 2.2f, 3.2f, GLOW_PUSH)
-				.texOffs(U_BLAZE_CORE, V_BLAZE_CORE).addBox(-1.0f, -4.9f, -1.0f, 2.0f, 2.0f, 2.0f, GLOW_PUSH)
-				.texOffs(U_BLAZE_CORE, V_BLAZE_CORE).addBox(-1.4f, -0.8f, -2.5f, 2.8f, 2.8f, 5.0f, GLOW_PUSH)
-				.texOffs(U_BLAZE_CORE, V_BLAZE_CORE).addBox(-2.5f, -0.8f, -1.4f, 5.0f, 2.8f, 2.8f, GLOW_PUSH);
-		er.addOrReplaceChild("flame", fireGlow, PartPose.ZERO);
+		CubeListBuilder baseFlameGlow = CubeListBuilder.create()
+				.texOffs(U_BLAZE_FIRE, V_BLAZE_FIRE).addBox(-0.85f, 2.05f, -0.85f, 1.70f, 0.70f, 1.70f, GLOW_PUSH)
+				.texOffs(U_BLAZE_FIRE, V_BLAZE_FIRE).addBox(-1.50f, 0.45f, -1.05f, 3.00f, 1.65f, 2.10f, GLOW_PUSH)
+				.texOffs(U_BLAZE_FIRE, V_BLAZE_FIRE).addBox(-1.05f, 0.45f, -1.50f, 2.10f, 1.65f, 3.00f, GLOW_PUSH)
+				.texOffs(U_BLAZE_FIRE, V_BLAZE_FIRE).addBox(-1.12f, -1.25f, -1.12f, 2.24f, 1.75f, 2.24f, GLOW_PUSH);
+		er.addOrReplaceChild("base_flame", baseFlameGlow, PartPose.ZERO);
 
-		// 3 миниатюрных стержня ифрита, вращающихся вокруг ядра
-		PartDefinition solidRods = sr.addOrReplaceChild("rods", CubeListBuilder.create(), PartPose.ZERO);
-		PartDefinition emRods = er.addOrReplaceChild("rods", CubeListBuilder.create(), PartPose.ZERO);
+		// Раскалённое вертикальное бело-жёлтое сердце огня (каплевидное, без «бочкового» пояса)
+		PartPose heartPose = PartPose.offset(0.0f, 0.75f, 0.0f);
+		sr.addOrReplaceChild("flame_heart", CubeListBuilder.create()
+				.texOffs(U_BLAZE_CORE, V_BLAZE_CORE).addBox(-0.88f, -1.15f, -1.26f, 1.76f, 2.00f, 2.52f)
+				.texOffs(U_BLAZE_CORE, V_BLAZE_CORE).addBox(-1.26f, -1.15f, -0.88f, 2.52f, 2.00f, 1.76f)
+				.texOffs(U_BLAZE_CORE, V_BLAZE_CORE).addBox(-0.76f, -2.65f, -0.76f, 1.52f, 1.60f, 1.52f),
+				heartPose);
+		er.addOrReplaceChild("flame_heart", CubeListBuilder.create()
+				.texOffs(U_BLAZE_CORE, V_BLAZE_CORE).addBox(-0.88f, -1.15f, -1.26f, 1.76f, 2.00f, 2.52f, GLOW_PUSH)
+				.texOffs(U_BLAZE_CORE, V_BLAZE_CORE).addBox(-1.26f, -1.15f, -0.88f, 2.52f, 2.00f, 1.76f, GLOW_PUSH)
+				.texOffs(U_BLAZE_CORE, V_BLAZE_CORE).addBox(-0.76f, -2.65f, -0.76f, 1.52f, 1.60f, 1.52f, GLOW_PUSH),
+				heartPose);
+
+		// Высокий острый 3-ступенчатый язык пламени (тянется вверх и изящно колышется)
+		PartPose spirePose = PartPose.offset(0.0f, -1.15f, 0.0f);
+		sr.addOrReplaceChild("spire_tip", CubeListBuilder.create()
+				.texOffs(U_BLAZE_CORE, V_BLAZE_CORE).addBox(-0.82f, -1.50f, -0.82f, 1.64f, 1.60f, 1.64f)
+				.texOffs(U_BLAZE_FIRE, V_BLAZE_FIRE).addBox(-0.56f, -3.05f, -0.56f, 1.12f, 1.65f, 1.12f)
+				.texOffs(U_BLAZE_FIRE, V_BLAZE_FIRE).addBox(-0.32f, -4.45f, -0.32f, 0.64f, 1.50f, 0.64f),
+				spirePose);
+		er.addOrReplaceChild("spire_tip", CubeListBuilder.create()
+				.texOffs(U_BLAZE_CORE, V_BLAZE_CORE).addBox(-0.82f, -1.50f, -0.82f, 1.64f, 1.60f, 1.64f, GLOW_PUSH)
+				.texOffs(U_BLAZE_FIRE, V_BLAZE_FIRE).addBox(-0.56f, -3.05f, -0.56f, 1.12f, 1.65f, 1.12f, GLOW_PUSH)
+				.texOffs(U_BLAZE_FIRE, V_BLAZE_FIRE).addBox(-0.32f, -4.45f, -0.32f, 0.64f, 1.50f, 0.64f, GLOW_PUSH),
+				spirePose);
+
+		// 4 внешних языка пламени: плотно сливаются с каплей у основания и остро сходятся кверху
+		float[] tongueAngles = {(float) (Math.PI * 0.25), (float) (Math.PI * 0.75),
+				(float) (Math.PI * 1.25), (float) (Math.PI * 1.75)};
+		float[] tongueRadii = {1.26f, 1.18f, 1.26f, 1.18f};
+		for (int i = 0; i < 4; i++) {
+			float ang = tongueAngles[i];
+			float tx = Mth.cos(ang) * tongueRadii[i];
+			float tz = Mth.sin(ang) * tongueRadii[i];
+			PartPose tPose = PartPose.offsetAndRotation(tx, 1.05f, tz, 0.0f, -ang, 0.0f);
+			sr.addOrReplaceChild("tongue_" + i, CubeListBuilder.create()
+					.texOffs(U_BLAZE_CORE, V_BLAZE_CORE).addBox(-0.52f, -1.55f, -0.52f, 1.04f, 1.65f, 1.04f)
+					.texOffs(U_BLAZE_FIRE, V_BLAZE_FIRE).addBox(-0.40f, -3.15f, -0.40f, 0.80f, 1.70f, 0.80f)
+					.texOffs(U_BLAZE_FIRE, V_BLAZE_FIRE).addBox(-0.24f, -4.25f, -0.24f, 0.48f, 1.20f, 0.48f),
+					tPose);
+			er.addOrReplaceChild("tongue_" + i, CubeListBuilder.create()
+					.texOffs(U_BLAZE_CORE, V_BLAZE_CORE).addBox(-0.52f, -1.55f, -0.52f, 1.04f, 1.65f, 1.04f, GLOW_PUSH)
+					.texOffs(U_BLAZE_FIRE, V_BLAZE_FIRE).addBox(-0.40f, -3.15f, -0.40f, 0.80f, 1.70f, 0.80f, GLOW_PUSH)
+					.texOffs(U_BLAZE_FIRE, V_BLAZE_FIRE).addBox(-0.24f, -4.25f, -0.24f, 0.48f, 1.20f, 0.48f, GLOW_PUSH),
+					tPose);
+		}
+
+		// 3 раскалённых уголька, спирально взлетающих вверх из пламени
 		for (int i = 0; i < 3; i++) {
-			float angle = (float) (i * Math.PI * 2.0 / 3.0);
-			float rx = Mth.cos(angle) * 4.5f;
-			float rz = Mth.sin(angle) * 4.5f;
-			PartPose rodPose = PartPose.offsetAndRotation(rx, 0.2f, rz, 0.22f, -angle, 0.26f);
-			solidRods.addOrReplaceChild("rod_" + i, CubeListBuilder.create()
-					.texOffs(U_BLAZE_CORE, V_BLAZE_CORE).addBox(-0.55f, -2.2f, -0.55f, 1.1f, 4.4f, 1.1f),
-					rodPose);
-			emRods.addOrReplaceChild("rod_" + i, CubeListBuilder.create()
-					.texOffs(U_BLAZE_CORE, V_BLAZE_CORE).addBox(-0.55f, -2.2f, -0.55f, 1.1f, 4.4f, 1.1f, GLOW_PUSH),
-					rodPose);
+			sr.addOrReplaceChild("ember_" + i, CubeListBuilder.create()
+					.texOffs(U_BLAZE_CORE, V_BLAZE_CORE).addBox(-0.34f, -0.34f, -0.34f, 0.68f, 0.68f, 0.68f),
+					PartPose.ZERO);
+			er.addOrReplaceChild("ember_" + i, CubeListBuilder.create()
+					.texOffs(U_BLAZE_CORE, V_BLAZE_CORE).addBox(-0.34f, -0.34f, -0.34f, 0.68f, 0.68f, 0.68f, GLOW_PUSH),
+					PartPose.ZERO);
 		}
 
 		RigAnimator animator = (root, emRoot, timeTicks, animate) -> {
-			float rodYaw = animate ? -timeTicks * 0.085f : 0.35f;
-			float rodBob = animate ? Mth.sin(timeTicks * 0.16f) * 0.45f : 0f;
-			ModelPart srRods = root.getChild("rods");
-			ModelPart erRods = emRoot.getChild("rods");
-			srRods.yRot = rodYaw;
-			srRods.y = rodBob;
-			erRods.yRot = rodYaw;
-			erRods.y = rodBob;
+			// 1. Живое дыхание всей капли и раскалённого сердца
+			float pulse = BadgeVfxMath.flamePulseScale(timeTicks, animate);
+			float baseBreathXZ = animate ? (0.95f + 0.06f * Mth.sin(timeTicks * 0.24f)) : 1.0f;
+			float baseBreathY = animate ? (1.0f + 0.07f * Mth.cos(timeTicks * 0.31f)) : 1.0f;
+			for (ModelPart p : new ModelPart[]{root.getChild("base_flame"), emRoot.getChild("base_flame")}) {
+				p.xScale = baseBreathXZ;
+				p.yScale = baseBreathY;
+				p.zScale = baseBreathXZ;
+			}
+			float heartY = 0.75f + (animate ? Mth.sin(timeTicks * 0.27f) * 0.18f : 0.0f);
+			for (ModelPart p : new ModelPart[]{root.getChild("flame_heart"), emRoot.getChild("flame_heart")}) {
+				p.xScale = pulse;
+				p.yScale = pulse * (animate ? (1.0f + 0.10f * Mth.cos(timeTicks * 0.39f)) : 1.0f);
+				p.zScale = pulse;
+				p.y = heartY;
+			}
+
+			// 2. Живой колышущийся острый пик огня
+			float spireScaleY = BadgeVfxMath.flameTongueScaleY(timeTicks, 0, animate);
+			float spirePitch = BadgeVfxMath.flameTongueSwayRad(timeTicks, 0, animate);
+			float spireRoll = BadgeVfxMath.flameTongueSwayRad(timeTicks, 2, animate);
+			for (ModelPart p : new ModelPart[]{root.getChild("spire_tip"), emRoot.getChild("spire_tip")}) {
+				p.yScale = spireScaleY;
+				p.xRot = spirePitch;
+				p.zRot = spireRoll;
+			}
+
+			// 3. 4 внешних языка пламени — загибаются ВНУТРЬ (-zRot), формируя острую живую каплю огня
+			for (int i = 0; i < 4; i++) {
+				float sy = BadgeVfxMath.flameTongueScaleY(timeTicks, i, animate);
+				float sway = BadgeVfxMath.flameTongueSwayRad(timeTicks, i, animate);
+				float yJitter = animate ? -0.35f * (sy - 1.0f) : 0.0f;
+				String name = "tongue_" + i;
+				for (ModelPart p : new ModelPart[]{root.getChild(name), emRoot.getChild(name)}) {
+					p.yScale = sy;
+					p.xScale = 0.90f + 0.12f * (1.25f - sy);
+					p.zScale = p.xScale;
+					p.y = 1.05f + yJitter;
+					p.zRot = -0.25f + sway * 0.90f;
+					p.xRot = sway * 0.45f;
+				}
+			}
+
+			// 4. 3 взлетающих по спирали уголька (плавно появляются и тают сверху)
+			for (int i = 0; i < 3; i++) {
+				float life = BadgeVfxMath.flameEmberPhase(timeTicks, i, 3, animate);
+				float sc = BadgeVfxMath.sparkleScale(life);
+				float spiral = (float) (i * Math.PI * 2.0 / 3.0) + (animate ? timeTicks * 0.09f : 0.4f) + life * 2.1f;
+				float rad = 1.65f + 0.95f * life;
+				float ex = Mth.cos(spiral) * rad;
+				float ez = Mth.sin(spiral) * rad;
+				float ey = 1.0f + (-6.6f - 1.0f) * life;
+				String name = "ember_" + i;
+				for (ModelPart p : new ModelPart[]{root.getChild(name), emRoot.getChild(name)}) {
+					p.visible = sc > 0.04f;
+					p.x = ex;
+					p.y = ey;
+					p.z = ez;
+					p.xScale = sc;
+					p.yScale = sc;
+					p.zScale = sc;
+					p.xRot = 0.785f + life * 2.4f;
+					p.yRot = spiral;
+				}
+			}
 		};
-		return new BadgeRig(bake(solid), bake(em), new Palette(0xFFFF8C2A, 0xFFFFE066), animator);
+		return buildRig(solid, em, new Palette(0xFFFF8C2A, 0xFFFFE46B), animator, true);
 	}
 
 	// =====================================================================
@@ -376,7 +494,7 @@ public final class Badge3DModels {
 			eh.y = -5.05f + bob;
 			eh.yRot = yaw;
 		};
-		return new BadgeRig(bake(solid), bake(em), new Palette(0xFFFFCE4A, 0xFFFFF2B8), animator);
+		return buildRig(solid, em, new Palette(0xFFFFCE4A, 0xFFFFF2B8), animator);
 	}
 
 	// =====================================================================
@@ -408,9 +526,11 @@ public final class Badge3DModels {
 				.texOffs(U_HEART, V_HEART).addBox(-1.95f, -2.20f, -2.05f, 1.30f, 1.20f, 4.10f),
 				PartPose.ZERO);
 
-		// Мягкий светящийся блик на верхней доле сердца (вторичный альфа-emissive)
+		// Симметричное тёплое свечение центральной грани и обеих верхних долей сердца ночью
 		er.addOrReplaceChild("heart_glow", CubeListBuilder.create()
-				.texOffs(U_HEART, V_HEART).addBox(-1.95f, -2.20f, -2.05f, 1.30f, 1.20f, 4.10f, GLOW_PUSH),
+				.texOffs(U_HEART, V_HEART).addBox(-2.25f, -2.65f, -1.75f, 1.70f, 1.20f, 3.50f, GLOW_PUSH)
+				.texOffs(U_HEART, V_HEART).addBox(0.55f, -2.65f, -1.75f, 1.70f, 1.20f, 3.50f, GLOW_PUSH)
+				.texOffs(U_HEART, V_HEART).addBox(-1.30f, -1.00f, -2.15f, 2.60f, 1.65f, 4.30f, GLOW_PUSH),
 				PartPose.ZERO);
 
 		// Многослойные Z-ступенчатые золотые крылья (шарнир ±2.75px, кончики ровно ±5.80px — без клиппинга)
@@ -451,7 +571,7 @@ public final class Badge3DModels {
 			elw.yRot = flap;
 			erw.yRot = -flap;
 		};
-		return new BadgeRig(bake(solid), bake(em), new Palette(0xFFFF7CA8, 0xFFFFE09A), animator);
+		return buildRig(solid, em, new Palette(0xFFFF7CA8, 0xFFFFE09A), animator);
 	}
 
 	// =====================================================================
@@ -499,7 +619,7 @@ public final class Badge3DModels {
 			root.getChild("jaw").xRot = jawPitch;
 			emRoot.getChild("jaw_glow").xRot = jawPitch;
 		};
-		return new BadgeRig(bake(solid), bake(em), new Palette(0xFFE864FF, 0xFF9B3CE8), animator);
+		return buildRig(solid, em, new Palette(0xFFE864FF, 0xFF9B3CE8), animator);
 	}
 
 	// =====================================================================
@@ -550,7 +670,7 @@ public final class Badge3DModels {
 				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(2.50f, -0.75f, -0.82f, 1.55f, 0.55f, 1.64f, GLOW_PUSH),
 				PartPose.ZERO);
 
-		return new BadgeRig(bake(solid), bake(em), new Palette(0xFFFFE27A, 0xFF4DF08C), null);
+		return buildRig(solid, em, new Palette(0xFFFFE27A, 0xFF4DF08C), null);
 	}
 
 	// =====================================================================

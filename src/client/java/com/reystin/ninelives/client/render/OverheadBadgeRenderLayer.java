@@ -87,13 +87,15 @@ public final class OverheadBadgeRenderLayer extends RenderLayer<AvatarRenderStat
 
 		rig.applyAnimation(t, animateSpin);
 
-		// Основная воксельная модель (освещается светом мира, тест глубины включён).
+		// Основная воксельная модель (самосветящиеся модели вроде живого пламени не гаснут в темноте при glow == true).
+		int bodyLight = (style.glow() && rig.selfLit()) ? LightCoordsUtil.FULL_BRIGHT : packedLight;
 		collector.submitModelPart(
 				rig.root(), poseStack, RenderTypes.entityCutout(Badge3DModels.TEXTURE),
-				packedLight, OverlayTexture.NO_OVERLAY, null);
+				bodyLight, OverlayTexture.NO_OVERLAY, null);
 
-		// Светящиеся в темноте акценты (глаза, самоцветы, огонь, нимб короны, ядро).
-		if (style.glow() && !rig.emissiveRoot().isEmpty()) {
+		// Светящиеся в темноте акценты (глаза, самоцветы, пламя, нимб короны, ядро).
+		// Используем rig.hasEmissive() вместо emissiveRoot().isEmpty(), т.к. кубы лежат в дочерних частях!
+		if (style.glow() && rig.hasEmissive()) {
 			collector.order(1).submitModelPart(
 					rig.emissiveRoot(), poseStack, RenderTypes.eyes(Badge3DModels.EMISSIVE_TEXTURE),
 					LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, null);
