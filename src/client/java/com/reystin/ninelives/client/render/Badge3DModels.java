@@ -28,6 +28,8 @@ public final class Badge3DModels {
 			Identifier.fromNamespaceAndPath(NineLives.MOD_ID, "textures/entity/badges_3d.png");
 	public static final Identifier EMISSIVE_TEXTURE =
 			Identifier.fromNamespaceAndPath(NineLives.MOD_ID, "textures/entity/badges_3d_emissive.png");
+	public static final Identifier GLOW_TEXTURE =
+			Identifier.fromNamespaceAndPath(NineLives.MOD_ID, "textures/entity/badge_glow.png");
 
 	private static final int TEX_SIZE = 128;
 
@@ -274,7 +276,7 @@ public final class Badge3DModels {
 	}
 
 	// =====================================================================
-	// 5. TIER_100 — Корона Мастера (золотая корона + самоцветы + нимб сверху)
+	// 5. TIER_100 — Корона Мастера (золотая корона + оправы + самоцветы + нимб)
 	// =====================================================================
 
 	private static BadgeRig buildTier100() {
@@ -284,54 +286,81 @@ public final class Badge3DModels {
 		PartDefinition er = em.getRoot();
 
 		CubeListBuilder crown = CubeListBuilder.create()
-				// Бордовый бархатный купол внутри (только в solid — без свечения!)
-				.texOffs(U_RUBY, V_RUBY).addBox(-3.0f, -0.2f, -3.0f, 6.0f, 2.4f, 6.0f)
-				// Нижний золотой обод (4 стенки)
-				.texOffs(U_GOLD, V_GOLD).addBox(-3.8f, 1.4f, -3.8f, 7.6f, 1.8f, 1.1f)
-				.texOffs(U_GOLD, V_GOLD).addBox(-3.8f, 1.4f, 2.7f, 7.6f, 1.8f, 1.1f)
-				.texOffs(U_GOLD, V_GOLD).addBox(-3.8f, 1.4f, -2.7f, 1.1f, 1.8f, 5.4f)
-				.texOffs(U_GOLD, V_GOLD).addBox(2.7f, 1.4f, -2.7f, 1.1f, 1.8f, 5.4f)
+				// Чуть утопленный двухступенчатый бордовый бархатный купол внутри (без свечения)
+				.texOffs(U_RUBY, V_RUBY).addBox(-2.85f, 0.25f, -2.85f, 5.7f, 2.15f, 5.7f)
+				.texOffs(U_RUBY, V_RUBY).addBox(-2.20f, -0.25f, -2.20f, 4.4f, 0.55f, 4.4f)
+				// Выступающий нижний золотой кант (4 стенки)
+				.texOffs(U_GOLD, V_GOLD).addBox(-4.05f, 2.45f, -4.05f, 8.1f, 0.75f, 1.35f)
+				.texOffs(U_GOLD, V_GOLD).addBox(-4.05f, 2.45f, 2.70f, 8.1f, 0.75f, 1.35f)
+				.texOffs(U_GOLD, V_GOLD).addBox(-4.05f, 2.45f, -2.70f, 1.35f, 0.75f, 5.4f)
+				.texOffs(U_GOLD, V_GOLD).addBox(2.70f, 2.45f, -2.70f, 1.35f, 0.75f, 5.4f)
+				// Основной нижний обод (4 стенки)
+				.texOffs(U_GOLD, V_GOLD).addBox(-3.8f, 1.25f, -3.8f, 7.6f, 1.20f, 1.1f)
+				.texOffs(U_GOLD, V_GOLD).addBox(-3.8f, 1.25f, 2.7f, 7.6f, 1.20f, 1.1f)
+				.texOffs(U_GOLD, V_GOLD).addBox(-3.8f, 1.25f, -2.7f, 1.1f, 1.20f, 5.4f)
+				.texOffs(U_GOLD, V_GOLD).addBox(2.7f, 1.25f, -2.7f, 1.1f, 1.20f, 5.4f)
 				// Средний зубчатый пояс (4 стенки)
-				.texOffs(U_GOLD, V_GOLD).addBox(-3.8f, -0.4f, -3.8f, 7.6f, 1.8f, 1.0f)
-				.texOffs(U_GOLD, V_GOLD).addBox(-3.8f, -0.4f, 2.8f, 7.6f, 1.8f, 1.0f)
-				.texOffs(U_GOLD, V_GOLD).addBox(-3.8f, -0.4f, -2.8f, 1.0f, 1.8f, 5.6f)
-				.texOffs(U_GOLD, V_GOLD).addBox(2.8f, -0.4f, -2.8f, 1.0f, 1.8f, 5.6f)
-				// 4 угловых зубца
-				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-3.8f, -2.2f, -3.8f, 1.4f, 1.8f, 1.4f)
-				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(2.4f, -2.2f, -3.8f, 1.4f, 1.8f, 1.4f)
-				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-3.8f, -2.2f, 2.4f, 1.4f, 1.8f, 1.4f)
-				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(2.4f, -2.2f, 2.4f, 1.4f, 1.8f, 1.4f)
-				// 4 высоких центральных шпиля (спереди, сзади, слева, справа)
-				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-0.8f, -2.9f, -3.8f, 1.6f, 2.5f, 1.0f)
-				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-0.8f, -2.9f, 2.8f, 1.6f, 2.5f, 1.0f)
-				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-3.8f, -2.9f, -0.8f, 1.0f, 2.5f, 1.6f)
-				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(2.8f, -2.9f, -0.8f, 1.0f, 2.5f, 1.6f)
-				// Объёмные рубины (перед/зад) и изумруды (бока)
-				.texOffs(U_RUBY, V_RUBY).addBox(-0.9f, 0.2f, -4.15f, 1.8f, 1.8f, 0.6f)
-				.texOffs(U_RUBY, V_RUBY).addBox(-0.9f, 0.2f, 3.55f, 1.8f, 1.8f, 0.6f)
-				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(-4.15f, 0.3f, -0.8f, 0.6f, 1.6f, 1.6f)
-				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(3.55f, 0.3f, -0.8f, 0.6f, 1.6f, 1.6f);
+				.texOffs(U_GOLD, V_GOLD).addBox(-3.8f, -0.45f, -3.8f, 7.6f, 1.70f, 1.0f)
+				.texOffs(U_GOLD, V_GOLD).addBox(-3.8f, -0.45f, 2.8f, 7.6f, 1.70f, 1.0f)
+				.texOffs(U_GOLD, V_GOLD).addBox(-3.8f, -0.45f, -2.8f, 1.0f, 1.70f, 5.6f)
+				.texOffs(U_GOLD, V_GOLD).addBox(2.8f, -0.45f, -2.8f, 1.0f, 1.70f, 5.6f)
+				// 4 выразительных ступенчатых угловых зубца + золотые навершия
+				.texOffs(U_GOLD, V_GOLD).addBox(-3.85f, -2.35f, -3.85f, 1.45f, 1.90f, 1.45f)
+				.texOffs(U_GOLD, V_GOLD).addBox(2.40f, -2.35f, -3.85f, 1.45f, 1.90f, 1.45f)
+				.texOffs(U_GOLD, V_GOLD).addBox(-3.85f, -2.35f, 2.40f, 1.45f, 1.90f, 1.45f)
+				.texOffs(U_GOLD, V_GOLD).addBox(2.40f, -2.35f, 2.40f, 1.45f, 1.90f, 1.45f)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-3.55f, -2.95f, -3.55f, 0.90f, 0.60f, 0.90f)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(2.65f, -2.95f, -3.55f, 0.90f, 0.60f, 0.90f)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-3.55f, -2.95f, 2.65f, 0.90f, 0.60f, 0.90f)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(2.65f, -2.95f, 2.65f, 0.90f, 0.60f, 0.90f)
+				// 4 высоких ступенчатых центральных шпиля (спереди, сзади, слева, справа)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-0.90f, -2.60f, -3.85f, 1.80f, 2.15f, 1.05f)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-0.90f, -2.60f, 2.80f, 1.80f, 2.15f, 1.05f)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-3.85f, -2.60f, -0.90f, 1.05f, 2.15f, 1.80f)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(2.80f, -2.60f, -0.90f, 1.05f, 2.15f, 1.80f)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-0.50f, -3.45f, -3.82f, 1.00f, 0.85f, 1.00f)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-0.50f, -3.45f, 2.82f, 1.00f, 0.85f, 1.00f)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-3.82f, -3.45f, -0.50f, 1.00f, 0.85f, 1.00f)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(2.82f, -3.45f, -0.50f, 1.00f, 0.85f, 1.00f)
+				// Выступающие золотые оправы (extrude +0.38px от стенки) под главные самоцветы
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-1.25f, -0.15f, -4.18f, 2.50f, 2.30f, 0.48f)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-1.25f, -0.15f, 3.70f, 2.50f, 2.30f, 0.48f)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-4.18f, -0.05f, -1.15f, 0.48f, 2.10f, 2.30f)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(3.70f, -0.05f, -1.15f, 0.48f, 2.10f, 2.30f)
+				// Выдвинутые наружу рубины (перед/зад, +0.75px от стенки) и изумруды (бока + боковые вставки)
+				.texOffs(U_RUBY, V_RUBY).addBox(-0.85f, 0.25f, -4.55f, 1.70f, 1.50f, 0.50f)
+				.texOffs(U_RUBY, V_RUBY).addBox(-0.85f, 0.25f, 4.05f, 1.70f, 1.50f, 0.50f)
+				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(-4.52f, 0.35f, -0.75f, 0.48f, 1.30f, 1.50f)
+				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(4.04f, 0.35f, -0.75f, 0.48f, 1.30f, 1.50f)
+				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(-2.90f, 0.50f, -4.28f, 0.85f, 0.95f, 0.52f)
+				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(2.05f, 0.50f, -4.28f, 0.85f, 0.95f, 0.52f)
+				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(-2.90f, 0.50f, 3.76f, 0.85f, 0.95f, 0.52f)
+				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(2.05f, 0.50f, 3.76f, 0.85f, 0.95f, 0.52f);
 		sr.addOrReplaceChild("crown", crown, PartPose.ZERO);
 
-		// Светящиеся самоцветы на короне
+		// Светящиеся самоцветы на короне (ровно поверх выдвинутой геометрии через GLOW_PUSH)
 		er.addOrReplaceChild("gems", CubeListBuilder.create()
-				.texOffs(U_RUBY, V_RUBY).addBox(-0.9f, 0.2f, -4.15f, 1.8f, 1.8f, 0.6f, GLOW_PUSH)
-				.texOffs(U_RUBY, V_RUBY).addBox(-0.9f, 0.2f, 3.55f, 1.8f, 1.8f, 0.6f, GLOW_PUSH)
-				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(-4.15f, 0.3f, -0.8f, 0.6f, 1.6f, 1.6f, GLOW_PUSH)
-				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(3.55f, 0.3f, -0.8f, 0.6f, 1.6f, 1.6f, GLOW_PUSH),
+				.texOffs(U_RUBY, V_RUBY).addBox(-0.85f, 0.25f, -4.55f, 1.70f, 1.50f, 0.50f, GLOW_PUSH)
+				.texOffs(U_RUBY, V_RUBY).addBox(-0.85f, 0.25f, 4.05f, 1.70f, 1.50f, 0.50f, GLOW_PUSH)
+				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(-4.52f, 0.35f, -0.75f, 0.48f, 1.30f, 1.50f, GLOW_PUSH)
+				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(4.04f, 0.35f, -0.75f, 0.48f, 1.30f, 1.50f, GLOW_PUSH)
+				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(-2.90f, 0.50f, -4.28f, 0.85f, 0.95f, 0.52f, GLOW_PUSH)
+				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(2.05f, 0.50f, -4.28f, 0.85f, 0.95f, 0.52f, GLOW_PUSH)
+				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(-2.90f, 0.50f, 3.76f, 0.85f, 0.95f, 0.52f, GLOW_PUSH)
+				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(2.05f, 0.50f, 3.76f, 0.85f, 0.95f, 0.52f, GLOW_PUSH),
 				PartPose.ZERO);
 
-		// Тонкий парящий золотой нимб прямо над зубцами короны (как на концепте 100%)
-		PartDefinition solidHalo = sr.addOrReplaceChild("crown_halo", CubeListBuilder.create(), PartPose.offset(0f, -4.7f, 0f));
-		PartDefinition emHalo = er.addOrReplaceChild("crown_halo", CubeListBuilder.create(), PartPose.offset(0f, -4.7f, 0f));
+		// Парящий золотой нимб прямо над шпилями короны
+		PartDefinition solidHalo = sr.addOrReplaceChild("crown_halo", CubeListBuilder.create(), PartPose.offset(0f, -5.05f, 0f));
+		PartDefinition emHalo = er.addOrReplaceChild("crown_halo", CubeListBuilder.create(), PartPose.offset(0f, -5.05f, 0f));
 		for (int i = 0; i < 8; i++) {
 			float a = (float) (i * Math.PI / 4.0);
-			PartPose segPose = PartPose.offsetAndRotation(Mth.cos(a) * 2.8f, 0f, Mth.sin(a) * 2.8f, 0f, -a, 0f);
+			PartPose segPose = PartPose.offsetAndRotation(Mth.cos(a) * 2.85f, 0f, Mth.sin(a) * 2.85f, 0f, -a, 0f);
 			solidHalo.addOrReplaceChild("h_" + i, CubeListBuilder.create()
-					.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-0.4f, -0.35f, -1.1f, 0.8f, 0.7f, 2.2f),
+					.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-0.45f, -0.4f, -1.15f, 0.9f, 0.8f, 2.3f),
 					segPose);
 			emHalo.addOrReplaceChild("h_" + i, CubeListBuilder.create()
-					.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-0.4f, -0.35f, -1.1f, 0.8f, 0.7f, 2.2f, GLOW_PUSH),
+					.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-0.45f, -0.4f, -1.15f, 0.9f, 0.8f, 2.3f, GLOW_PUSH),
 					segPose);
 		}
 
@@ -340,16 +369,16 @@ public final class Badge3DModels {
 			float yaw = animate ? -timeTicks * 0.05f : 0f;
 			ModelPart sh = root.getChild("crown_halo");
 			ModelPart eh = emRoot.getChild("crown_halo");
-			sh.y = -4.7f + bob;
+			sh.y = -5.05f + bob;
 			sh.yRot = yaw;
-			eh.y = -4.7f + bob;
+			eh.y = -5.05f + bob;
 			eh.yRot = yaw;
 		};
 		return new BadgeRig(bake(solid), bake(em), new Palette(0xFFFFD980, 0xFFFFF4C8), animator);
 	}
 
 	// =====================================================================
-	// 6. HEARTKEEPER — Хранитель сердец (объёмное сердце + машущие золотые крылья)
+	// 6. HEARTKEEPER — Хранитель сердец (многослойное сердце + объёмные крылья)
 	// =====================================================================
 
 	private static BadgeRig buildHeartkeeper() {
@@ -358,47 +387,56 @@ public final class Badge3DModels {
 		MeshDefinition em = new MeshDefinition();
 		PartDefinition er = em.getRoot();
 
-		// Ступенчатый объёмный 3D-силуэт сердца (компактный, чтобы крылья укладывались в ±5.8px)
+		// Многослойный ступенчатый 3D-силуэт сердца с выраженной глубиной по Z (компактный в ±5.8px с крыльями)
 		sr.addOrReplaceChild("heart", CubeListBuilder.create()
-				// Верхние две доли сердца
-				.texOffs(U_HEART, V_HEART).addBox(-2.7f, -3.1f, -1.2f, 2.2f, 1.6f, 2.4f)
-				.texOffs(U_HEART, V_HEART).addBox(0.5f, -3.1f, -1.2f, 2.2f, 1.6f, 2.4f)
-				// Основной широкий пояс
-				.texOffs(U_HEART, V_HEART).addBox(-3.1f, -1.8f, -1.4f, 6.2f, 2.3f, 2.8f)
-				// Сужение вниз к острию
-				.texOffs(U_HEART, V_HEART).addBox(-2.3f, 0.5f, -1.2f, 4.6f, 1.3f, 2.4f)
-				.texOffs(U_HEART, V_HEART).addBox(-1.5f, 1.8f, -0.95f, 3.0f, 1.1f, 1.9f)
-				.texOffs(U_HEART, V_HEART).addBox(-0.75f, 2.9f, -0.65f, 1.5f, 0.9f, 1.3f)
-				// Выпуклый центр спереди и сзади
-				.texOffs(U_HEART, V_HEART).addBox(-1.9f, -1.4f, -1.75f, 3.8f, 2.3f, 3.5f),
+				// Внешний контур сердца (базовый слой)
+				.texOffs(U_HEART, V_HEART).addBox(-2.85f, -3.25f, -1.25f, 2.35f, 1.65f, 2.50f)
+				.texOffs(U_HEART, V_HEART).addBox(0.50f, -3.25f, -1.25f, 2.35f, 1.65f, 2.50f)
+				.texOffs(U_HEART, V_HEART).addBox(-3.20f, -1.85f, -1.35f, 6.40f, 2.35f, 2.70f)
+				.texOffs(U_HEART, V_HEART).addBox(-2.40f, 0.50f, -1.20f, 4.80f, 1.35f, 2.40f)
+				.texOffs(U_HEART, V_HEART).addBox(-1.55f, 1.85f, -0.95f, 3.10f, 1.15f, 1.90f)
+				.texOffs(U_HEART, V_HEART).addBox(-0.75f, 3.00f, -0.70f, 1.50f, 0.95f, 1.40f)
+				// Средний гранёный рельеф (+0.50px спереди и сзади)
+				.texOffs(U_HEART, V_HEART).addBox(-2.25f, -2.65f, -1.75f, 1.70f, 1.20f, 3.50f)
+				.texOffs(U_HEART, V_HEART).addBox(0.55f, -2.65f, -1.75f, 1.70f, 1.20f, 3.50f)
+				.texOffs(U_HEART, V_HEART).addBox(-2.25f, -1.45f, -1.85f, 4.50f, 2.30f, 3.70f)
+				.texOffs(U_HEART, V_HEART).addBox(-1.35f, 0.85f, -1.55f, 2.70f, 1.10f, 3.10f)
+				// Выпуклая центральная грань и верхне-левый кристальный блик (+0.80px от базового слоя)
+				.texOffs(U_HEART, V_HEART).addBox(-1.30f, -1.00f, -2.15f, 2.60f, 1.65f, 4.30f)
+				.texOffs(U_HEART, V_HEART).addBox(-1.95f, -2.20f, -2.05f, 1.30f, 1.20f, 4.10f),
 				PartPose.ZERO);
 
-		// Мягкий светящийся блик на верхней доле сердца
+		// Мягкий светящийся блик на верхней доле сердца (вторичный альфа-emissive)
 		er.addOrReplaceChild("heart_glow", CubeListBuilder.create()
-				.texOffs(U_HEART, V_HEART).addBox(-2.1f, -2.3f, -1.6f, 1.5f, 1.4f, 3.2f, GLOW_PUSH),
+				.texOffs(U_HEART, V_HEART).addBox(-1.95f, -2.20f, -2.05f, 1.30f, 1.20f, 4.10f, GLOW_PUSH),
 				PartPose.ZERO);
 
-		// Левое и правое золотые крылья (шарнир ±2.7px, кончики до ±5.8px — без клиппинга с эффектами)
+		// Многослойные Z-ступенчатые золотые крылья (шарнир ±2.75px, кончики ровно ±5.80px — без клиппинга)
 		CubeListBuilder leftFeather = CubeListBuilder.create()
-				.texOffs(U_GOLD, V_GOLD).addBox(-1.7f, -0.5f, -0.45f, 1.9f, 1.1f, 0.9f)
-				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-2.6f, -1.4f, -0.4f, 2.1f, 1.0f, 0.8f)
-				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-3.1f, -2.2f, -0.35f, 1.6f, 0.9f, 0.7f)
-				.texOffs(U_GOLD, V_GOLD).addBox(-2.2f, 0.45f, -0.35f, 1.7f, 0.85f, 0.7f);
+				// Плечевая накладка (передний объёмный слой)
+				.texOffs(U_GOLD, V_GOLD).addBox(-1.60f, -0.75f, -0.60f, 1.75f, 1.20f, 1.10f)
+				// Верхние маховые перья (светлое золото, средний слой Z)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-2.55f, -1.65f, -0.42f, 2.05f, 1.05f, 0.82f)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-3.05f, -2.45f, -0.32f, 1.65f, 0.95f, 0.64f)
+				// Вторичные и нижние перья (уведены чуть назад по +Z для слоистого силуэта)
+				.texOffs(U_GOLD, V_GOLD).addBox(-2.50f, -0.40f, -0.18f, 1.95f, 0.95f, 0.72f)
+				.texOffs(U_GOLD, V_GOLD).addBox(-2.05f, 0.50f, -0.05f, 1.65f, 0.85f, 0.68f);
 		CubeListBuilder rightFeather = CubeListBuilder.create()
-				.texOffs(U_GOLD, V_GOLD).addBox(-0.2f, -0.5f, -0.45f, 1.9f, 1.1f, 0.9f)
-				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(0.5f, -1.4f, -0.4f, 2.1f, 1.0f, 0.8f)
-				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(1.5f, -2.2f, -0.35f, 1.6f, 0.9f, 0.7f)
-				.texOffs(U_GOLD, V_GOLD).addBox(0.5f, 0.45f, -0.35f, 1.7f, 0.85f, 0.7f);
+				.texOffs(U_GOLD, V_GOLD).addBox(-0.15f, -0.75f, -0.60f, 1.75f, 1.20f, 1.10f)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(0.50f, -1.65f, -0.42f, 2.05f, 1.05f, 0.82f)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(1.40f, -2.45f, -0.32f, 1.65f, 0.95f, 0.64f)
+				.texOffs(U_GOLD, V_GOLD).addBox(0.55f, -0.40f, -0.18f, 1.95f, 0.95f, 0.72f)
+				.texOffs(U_GOLD, V_GOLD).addBox(0.40f, 0.50f, -0.05f, 1.65f, 0.85f, 0.68f);
 
-		sr.addOrReplaceChild("left_wing", leftFeather, PartPose.offset(-2.7f, -0.7f, 0.15f));
-		sr.addOrReplaceChild("right_wing", rightFeather, PartPose.offset(2.7f, -0.7f, 0.15f));
+		sr.addOrReplaceChild("left_wing", leftFeather, PartPose.offset(-2.75f, -0.70f, 0.15f));
+		sr.addOrReplaceChild("right_wing", rightFeather, PartPose.offset(2.75f, -0.70f, 0.15f));
 
 		er.addOrReplaceChild("left_wing_tip", CubeListBuilder.create()
-				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-3.1f, -2.2f, -0.35f, 1.6f, 0.9f, 0.7f, GLOW_PUSH),
-				PartPose.offset(-2.7f, -0.7f, 0.15f));
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-3.05f, -2.45f, -0.32f, 1.65f, 0.95f, 0.64f, GLOW_PUSH),
+				PartPose.offset(-2.75f, -0.70f, 0.15f));
 		er.addOrReplaceChild("right_wing_tip", CubeListBuilder.create()
-				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(1.5f, -2.2f, -0.35f, 1.6f, 0.9f, 0.7f, GLOW_PUSH),
-				PartPose.offset(2.7f, -0.7f, 0.15f));
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(1.40f, -2.45f, -0.32f, 1.65f, 0.95f, 0.64f, GLOW_PUSH),
+				PartPose.offset(2.75f, -0.70f, 0.15f));
 
 		RigAnimator animator = (root, emRoot, timeTicks, animate) -> {
 			float flap = animate ? Mth.sin(timeTicks * 0.22f) * 0.30f : 0.14f;
@@ -463,7 +501,7 @@ public final class Badge3DModels {
 	}
 
 	// =====================================================================
-	// 8. CHEATED_DEATH — Обманувший смерть (миниатюрный 3D-тотем бессмертия)
+	// 8. CHEATED_DEATH — Обманувший смерть (многослойный 3D-тотем бессмертия)
 	// =====================================================================
 
 	private static BadgeRig buildCheatedDeath() {
@@ -473,29 +511,41 @@ public final class Badge3DModels {
 		PartDefinition er = em.getRoot();
 
 		sr.addOrReplaceChild("totem", CubeListBuilder.create()
-				// Голова тотема + золотой обод лба
+				// Голова тотема + выступающий золотой обод лба и скулы
 				.texOffs(U_GOLD, V_GOLD).addBox(-2.0f, -4.2f, -1.5f, 4.0f, 3.6f, 3.0f)
-				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-2.3f, -4.5f, -1.7f, 4.6f, 1.0f, 3.4f)
-				// Нос и торс
-				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-0.55f, -2.1f, -1.9f, 1.1f, 1.5f, 0.6f)
-				.texOffs(U_GOLD, V_GOLD).addBox(-1.7f, -0.6f, -1.3f, 3.4f, 3.2f, 2.6f)
-				// Основание
-				.texOffs(U_GOLD, V_GOLD).addBox(-1.2f, 2.6f, -1.1f, 2.4f, 1.7f, 2.2f)
-				// Скрещённые руки на груди
-				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-2.1f, 0.2f, -1.7f, 4.2f, 1.2f, 1.0f)
-				// Раскинутые золотые крылья по бокам
-				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-4.2f, -1.0f, -0.7f, 2.5f, 1.4f, 1.4f)
-				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-5.1f, -1.9f, -0.5f, 1.8f, 1.1f, 1.0f)
-				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(1.7f, -1.0f, -0.7f, 2.5f, 1.4f, 1.4f)
-				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(3.3f, -1.9f, -0.5f, 1.8f, 1.1f, 1.0f)
-				// Изумрудные глаза тотема (спереди и сзади)
-				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(-1.55f, -2.7f, -1.75f, 1.0f, 1.0f, 0.45f)
-				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(0.55f, -2.7f, -1.75f, 1.0f, 1.0f, 0.45f),
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-2.35f, -4.55f, -2.00f, 4.70f, 0.95f, 4.00f)
+				.texOffs(U_GOLD, V_GOLD).addBox(-2.25f, -3.50f, -1.25f, 4.50f, 2.30f, 2.50f)
+				// Выдвинутый объёмный нос и золотые оправы глаз
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-0.60f, -2.15f, -2.25f, 1.20f, 1.70f, 0.95f)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-1.80f, -2.95f, -1.78f, 1.45f, 1.40f, 0.40f)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(0.35f, -2.95f, -1.78f, 1.45f, 1.40f, 0.40f)
+				// Торс, рельефная грудная пластина и ступенчатое основание
+				.texOffs(U_GOLD, V_GOLD).addBox(-1.75f, -0.60f, -1.35f, 3.50f, 3.15f, 2.70f)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-1.15f, 1.35f, -1.70f, 2.30f, 1.05f, 3.40f)
+				.texOffs(U_GOLD, V_GOLD).addBox(-1.30f, 2.55f, -1.15f, 2.60f, 1.30f, 2.30f)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-1.50f, 3.85f, -1.30f, 3.00f, 0.65f, 2.60f)
+				// Рельефные скрещённые руки на груди (extrude +0.75px вперёд)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-2.25f, 0.05f, -2.10f, 4.50f, 1.25f, 1.15f)
+				.texOffs(U_GOLD, V_GOLD).addBox(-1.60f, -0.15f, -2.28f, 3.20f, 0.70f, 0.50f)
+				// Многослойные Z-ступенчатые крылья по бокам (внутри ±5.45px) + изумрудные прожилки
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-4.25f, -1.15f, -0.65f, 2.55f, 1.35f, 1.30f)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-5.40f, -2.10f, -0.45f, 1.95f, 1.10f, 0.90f)
+				.texOffs(U_GOLD, V_GOLD).addBox(-4.45f, 0.05f, -0.20f, 2.70f, 0.95f, 1.05f)
+				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(-4.05f, -0.75f, -0.82f, 1.55f, 0.55f, 1.64f)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(1.70f, -1.15f, -0.65f, 2.55f, 1.35f, 1.30f)
+				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(3.45f, -2.10f, -0.45f, 1.95f, 1.10f, 0.90f)
+				.texOffs(U_GOLD, V_GOLD).addBox(1.75f, 0.05f, -0.20f, 2.70f, 0.95f, 1.05f)
+				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(2.50f, -0.75f, -0.82f, 1.55f, 0.55f, 1.64f)
+				// Выдвинутые изумрудные глаза тотема (extrude +0.60px от лица)
+				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(-1.55f, -2.75f, -2.10f, 0.95f, 1.00f, 0.45f)
+				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(0.60f, -2.75f, -2.10f, 0.95f, 1.00f, 0.45f),
 				PartPose.ZERO);
 
 		er.addOrReplaceChild("eyes", CubeListBuilder.create()
-				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(-1.55f, -2.7f, -1.75f, 1.0f, 1.0f, 0.45f, GLOW_PUSH)
-				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(0.55f, -2.7f, -1.75f, 1.0f, 1.0f, 0.45f, GLOW_PUSH),
+				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(-1.55f, -2.75f, -2.10f, 0.95f, 1.00f, 0.45f, GLOW_PUSH)
+				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(0.60f, -2.75f, -2.10f, 0.95f, 1.00f, 0.45f, GLOW_PUSH)
+				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(-4.05f, -0.75f, -0.82f, 1.55f, 0.55f, 1.64f, GLOW_PUSH)
+				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(2.50f, -0.75f, -0.82f, 1.55f, 0.55f, 1.64f, GLOW_PUSH),
 				PartPose.ZERO);
 
 		return new BadgeRig(bake(solid), bake(em), new Palette(0xFFFFE27A, 0xFF4DF08C), null);
@@ -516,13 +566,13 @@ public final class Badge3DModels {
 	private static ModelPart buildHaloRing() {
 		MeshDefinition mesh = new MeshDefinition();
 		PartDefinition root = mesh.getRoot();
-		// 8 скошенных воксельных сегментов по окружности радиуса 7.6px (запас снаружи всех 8 моделей)
+		// 8 утолщённых воксельных сегментов по окружности радиуса 7.6px (читаются даже на светлых облаках)
 		for (int i = 0; i < 8; i++) {
 			float angle = (float) (i * Math.PI / 4.0);
 			float r = 7.6f;
 			PartPose seg = PartPose.offsetAndRotation(Mth.cos(angle) * r, 0f, Mth.sin(angle) * r, 0f, -angle, 0f);
 			root.addOrReplaceChild("seg_" + i, CubeListBuilder.create()
-					.texOffs(U_WHITE, V_WHITE).addBox(-0.45f, -0.4f, -2.5f, 0.9f, 0.8f, 5.0f),
+					.texOffs(U_WHITE, V_WHITE).addBox(-0.725f, -0.675f, -2.65f, 1.45f, 1.35f, 5.3f),
 					seg);
 		}
 		return bake(mesh);
