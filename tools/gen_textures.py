@@ -1017,173 +1017,264 @@ def badge_cheated_death() -> Image.Image:
 
 # ---------------------------------------------------------------------------
 # 3D overhead badge 128x128 entity diffuse & emissive atlases (4x4 grid of 32x32 tiles)
+# + 32x32 radial billboard bloom sprite (badge_glow.png)
+# Palettes extracted from Complementary Shaders - Reimagined Nano Banana reference.
 # ---------------------------------------------------------------------------
 
+ColorRamp = tuple[
+    tuple[int, int, int],
+    tuple[int, int, int],
+    tuple[int, int, int],
+    tuple[int, int, int],
+    tuple[int, int, int],
+]
+
+
+def _sample_ramp(ramp: ColorRamp, t: float, steps: int = 8) -> tuple[int, int, int]:
+    """Sample a 5-stop hue-shifted palette with crisp pixel-art quantization."""
+    clamped = max(0.0, min(1.0, t))
+    if steps > 1:
+        clamped = round(clamped * (steps - 1)) / (steps - 1)
+    pos = clamped * (len(ramp) - 1)
+    idx = min(len(ramp) - 2, int(pos))
+    frac = pos - idx
+    c0, c1 = ramp[idx], ramp[idx + 1]
+    return (
+        int(round(c0[0] + (c1[0] - c0[0]) * frac)),
+        int(round(c0[1] + (c1[1] - c0[1]) * frac)),
+        int(round(c0[2] + (c1[2] - c0[2]) * frac)),
+    )
+
+
 def _voxel_tile(
-    base: tuple[int, int, int],
-    dark: tuple[int, int, int],
-    light: tuple[int, int, int],
-    highlight: tuple[int, int, int],
+    ramp: ColorRamp,
     pattern: str = "metal",
     seed: int = 0,
+    alpha_range: tuple[int, int] = (255, 255),
 ) -> Image.Image:
-    """Author a 32x32 Minecraft-style pixel-art material swatch with soft organic grain."""
+    """Author a 32x32 hue-shifted Minecraft-style beveled material swatch.
+
+    Uses crisp 8x8 repeating pixel-art motifs plus a gentle vertical light gradient
+    across the active ModelPart UV footprint (y=0..15) so every cube face catches
+    warm top-left bevel highlights and rich hue-shifted bottom-right shadows.
+    """
     size = 32
     arr = np.zeros((size, size, 4), dtype=np.uint8)
-
-    def mix(a: tuple[int, int, int], b: tuple[int, int, int], t: float) -> tuple[int, int, int]:
-        return (
-            int(a[0] + (b[0] - a[0]) * t),
-            int(a[1] + (b[1] - a[1]) * t),
-            int(a[2] + (b[2] - a[2]) * t),
-        )
-
-    mid_dark = mix(base, dark, 0.45)
-    mid_light = mix(base, light, 0.45)
+    a_lo, a_hi = alpha_range
 
     for y in range(size):
+        # Active UV strip bias: upper faces/edges (y=0..3) brighter, lower sides (y=10..15) deeper.
+        uy = y % 16
+        uv_bias = 0.11 - 0.18 * (uy / 15.0)
         for x in range(size):
-            h = ((x * 73856093) ^ (y * 19349663) ^ (seed * 83492791)) & 0xFF
-            h2 = (((x + 7) * 2654435761) ^ ((y + 13) * 2246822519) ^ (seed * 3266489917)) & 0xFF
+            lx, ly = x % 8, y % 8
+            cell_x, cell_y = x // 8, y // 8
+            # Subtle deterministic per-8x8 cell variation (zero diagonal XOR striping).
+            cell_shift = (((cell_x * 3 + cell_y * 5 + seed) % 3) - 1) * 0.03
+
+            top_left = (lx == 0 or ly == 0) and not (lx == 7 or ly == 7)
+            bot_right = (lx == 7 or ly == 7) and not (lx == 0 or ly == 0)
+            tl_corner = (lx == 0 and ly == 0)
+            br_corner = (lx == 7 and ly == 7)
+
             if pattern == "crystal":
-                # Subtle faceted diamond blocks (no harsh stripes).
-                fx, fy = x % 8, y % 8
-                if (fx + fy) <= 2 and h > 95:
-                    col = highlight if (fx + fy) == 0 else light
-                elif (fx + fy) >= 12:
-                    col = dark if h < 120 else mid_dark
-                elif h > 195:
-                    col = mid_light
-                elif h < 45:
-                    col = mid_dark
-                else:
-                    col = base
+                # Faceted gem cut: bright top-left planes, crisp specular, deep hue-shifted lower facets.
+                diag = (lx + ly) / 14.0  # 0 at top-left, 1 at bottom-right
+                center_d = (abs(lx - 3.0) + abs(ly - 3.0)) / 7.0
+                v = 0.68 - 0.42 * diag + (0.14 if center_d < 0.30 else 0.0)
+                if (lx, ly) in ((1, 1), (2, 1), (1, 2)):
+                    v = 0.96
+                elif top_left:
+                    v = max(v, 0.84)
+                elif bot_right:
+                    v = min(v, 0.20)
+                if br_corner:
+                    v = 0.04
+            elif pattern == "velvet_gem":
+                # Sculpted crimson ruby / rose heart cushion bevel with rich deep shadow edge.
+                dx = (lx - 3.2) / 3.8
+                dy = (ly - 3.2) / 3.8
+                dist = math.sqrt(dx * dx + dy * dy)
+                v = 0.68 - 0.26 * dist - 0.16 * ((lx + ly) / 14.0)
+                if (lx, ly) in ((1, 1), (2, 1), (1, 2)):
+                    v = 0.98
+                elif top_left:
+                    v = max(v, 0.78)
+                elif bot_right:
+                    v = min(v, 0.16)
+                if br_corner:
+                    v = 0.02
             elif pattern == "fire":
-                # Molten vertical embers & warm flickering pixel noise.
-                if h > 215 or (h2 > 220 and y % 4 < 2):
-                    col = highlight
-                elif h > 145:
-                    col = light
-                elif h < 52:
-                    col = dark
-                elif h < 105:
-                    col = mid_dark
-                else:
-                    col = base
+                # Layered molten flame clusters rising cleanly toward upper edges.
+                tongue = math.sin((x + seed * 1.7) * 0.75) * 0.12 + math.cos((y - seed) * 0.65) * 0.08
+                v = 0.66 - 0.34 * (ly / 7.0) + tongue
+                if top_left:
+                    v += 0.18
+                elif bot_right:
+                    v -= 0.22
+                if (lx in (2, 3, 4) and ly in (1, 2, 3)) or tl_corner:
+                    v += 0.18
             elif pattern == "scales":
-                # Subtle Ender Dragon obsidian tile scales.
-                edge = (x % 4 == 0 and y % 2 == 0) or (y % 4 == 0 and x % 2 == 0)
-                if edge:
-                    col = mid_dark if h > 90 else dark
-                elif h > 225:
-                    col = light
-                elif h > 180:
-                    col = mid_light
-                elif h < 38:
-                    col = dark
+                # Clean staggered End-dragon obsidian armor plates with cool violet-slate rim.
+                seam_x = 7 if (cell_y % 2 == 0) else 3
+                is_seam = (ly == 7) or (lx == seam_x)
+                is_rim = (ly == 0) or (lx == (seam_x + 1) % 8)
+                if is_seam:
+                    v = 0.05
+                elif is_rim:
+                    v = 0.78 if ly == 0 else 0.62
                 else:
-                    col = base
+                    v = 0.42 + 0.16 * (1.0 - (lx + ly) / 14.0)
             elif pattern == "solid_glow":
-                # Smooth luminous core with subtle pixel shimmer.
-                if h > 222:
-                    col = highlight
-                elif h > 160:
-                    col = light
-                elif h < 32:
-                    col = mid_dark
-                else:
-                    col = base
-            else:  # metal / glossy velvet
-                # Clean Minecraft gold/metal mottled pixel grain.
-                if h > 234:
-                    col = highlight
-                elif h > 175:
-                    col = light if h2 > 140 else mid_light
-                elif h < 32:
-                    col = dark if h2 < 90 else mid_dark
-                elif h < 85:
-                    col = mid_dark
-                else:
-                    col = base
-            arr[y, x, :3] = col
-            arr[y, x, 3] = 255
+                # Radiant centered energy core with smooth pixel-art rings and gentle bevel.
+                dist = math.sqrt(((lx - 3.5) / 3.8) ** 2 + ((ly - 3.5) / 3.8) ** 2)
+                v = 0.96 - 0.68 * min(1.0, dist)
+                if top_left:
+                    v += 0.14
+                elif bot_right:
+                    v -= 0.14
+            elif pattern == "white_accent":
+                # Crisp white-ice beveled plate for tinted halo/sparkles/runes.
+                sheen = 0.14 if (lx + ly) in (3, 4, 5) else 0.0
+                v = 0.64 - 0.22 * ((lx + ly) / 14.0) + sheen
+                if tl_corner or (lx, ly) in ((1, 0), (0, 1), (1, 1)):
+                    v = 1.0
+                elif top_left:
+                    v = 0.92
+                elif bot_right:
+                    v = 0.16
+                if br_corner:
+                    v = 0.04
+            else:  # "metal" (bronze, royal gold, bright gold, dragon slate)
+                # Brushed Minecraft metallic bevel with warm diagonal luster.
+                sheen = 0.16 if (lx + ly) in (4, 5) else (0.08 if (lx + ly) in (3, 6) else 0.0)
+                v = 0.56 - 0.18 * ((lx + ly) / 14.0) + sheen
+                if tl_corner or (lx, ly) in ((1, 0), (0, 1), (1, 1)):
+                    v = 0.98
+                elif top_left:
+                    v = max(v, 0.84)
+                elif bot_right:
+                    v = min(v, 0.18)
+                if br_corner:
+                    v = 0.02
+
+            v_final = max(0.0, min(1.0, v + uv_bias + cell_shift))
+            arr[y, x, :3] = _sample_ramp(ramp, v_final, steps=8)
+            arr[y, x, 3] = int(round(a_lo + (a_hi - a_lo) * v_final))
+    return Image.fromarray(arr, "RGBA")
+
+
+def badge_glow() -> Image.Image:
+    """32x32 soft radial billboard bloom sprite for MC 26.3 RenderTypes.eyes (TRANSLUCENT).
+
+    Pure white RGB with smooth radial alpha falloff (255 at center -> 0 at border)
+    so tinting with Palette.primaryArgb creates a clean Complementary-style aura
+    with zero black square edges and zero bright-sky blowout.
+    """
+    size = 32
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
+    c = (size - 1) / 2.0
+    # Radius 14.5 ensures the entire 1px outer border (dist >= 15.5) is exact alpha 0.
+    # Smooth quadratic dome (1 - r^2)^2.4 avoids a sharp central pinch and gives silky bloom.
+    dist = np.sqrt((xx - c) ** 2 + (yy - c) ** 2) / 14.5
+    t = np.clip(1.0 - dist * dist, 0.0, 1.0)
+    alpha = np.clip(np.round((t ** 2.4) * 255.0), 0, 255).astype(np.uint8)
+    arr = np.zeros((size, size, 4), dtype=np.uint8)
+    visible = alpha > 0
+    arr[visible, 0] = 255
+    arr[visible, 1] = 255
+    arr[visible, 2] = 255
+    arr[:, :, 3] = alpha
     return Image.fromarray(arr, "RGBA")
 
 
 def badges_3d_atlases() -> tuple[Image.Image, Image.Image]:
     """Build aligned 128x128 diffuse & emissive 3D badge atlases (4x4 grid of 32x32 tiles)."""
     diffuse = Image.new("RGBA", (128, 128), (0, 0, 0, 255))
-    emissive = Image.new("RGBA", (128, 128), (0, 0, 0, 255))
+    # Unused emissive tiles stay fully transparent (MC 26.3 RenderTypes.eyes uses alpha blend).
+    emissive = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
+
+    # 5-stop hue-shifted palettes extracted from Complementary Shaders - Reimagined reference:
+    # (deep_shadow, shadow, base, light, highlight)
+    R_BRONZE: ColorRamp = ((126, 58, 34), (168, 86, 54), (206, 118, 76), (232, 152, 104), (250, 198, 150))
+    R_STAR_CORE: ColorRamp = ((212, 147, 62), (233, 174, 90), (250, 225, 156), (252, 238, 184), (255, 250, 224))
+    R_EMERALD: ColorRamp = ((12, 102, 88), (24, 152, 112), (48, 212, 116), (110, 238, 150), (194, 254, 210))
+    R_EMERALD_GLEAM: ColorRamp = ((32, 176, 118), (68, 232, 152), (104, 251, 185), (156, 253, 208), (224, 255, 240))
+
+    R_AMETHYST: ColorRamp = ((66, 38, 124), (96, 64, 154), (134, 93, 192), (180, 128, 224), (232, 196, 255))
+    R_AMETHYST_TIP: ColorRamp = ((102, 52, 188), (164, 86, 238), (220, 130, 252), (250, 176, 254), (255, 230, 255))
+    R_BLAZE_FIRE: ColorRamp = ((138, 14, 18), (178, 34, 22), (222, 84, 20), (246, 146, 32), (255, 214, 86))
+    R_BLAZE_CORE: ColorRamp = ((226, 134, 34), (248, 186, 66), (254, 236, 132), (254, 248, 178), (255, 253, 228))
+
+    R_GOLD: ColorRamp = ((156, 82, 16), (208, 128, 24), (234, 174, 46), (248, 214, 96), (255, 244, 186))
+    R_GOLD_BRIGHT: ColorRamp = ((212, 138, 26), (246, 188, 52), (253, 220, 88), (254, 240, 152), (255, 252, 222))
+    R_RUBY: ColorRamp = ((92, 6, 44), (144, 10, 48), (184, 20, 54), (226, 46, 68), (252, 118, 126))
+    R_HEART: ColorRamp = ((136, 22, 68), (184, 36, 76), (218, 58, 86), (240, 92, 112), (255, 164, 172))
+
+    R_DRAGON_DARK: ColorRamp = ((22, 16, 28), (36, 28, 46), (52, 46, 72), (74, 66, 100), (102, 92, 134))
+    R_DRAGON_SLATE: ColorRamp = ((66, 48, 80), (92, 72, 106), (112, 92, 128), (138, 118, 154), (170, 152, 186))
+    R_DRAGON_EYE: ColorRamp = ((94, 12, 138), (156, 20, 204), (216, 38, 242), (246, 108, 255), (255, 204, 255))
+    R_WHITE: ColorRamp = ((200, 228, 232), (220, 240, 242), (236, 248, 248), (248, 253, 253), (255, 255, 255))
+
+    # Emissive alpha tiers for MC 26.3 RenderTypes.eyes (TRANSLUCENT):
+    # - Primary cores/gems/eyes: 85-100% alpha (218..255)
+    # - Secondary accents/trim: 40-55% alpha (102..146) so sunlit shading stays intact
+    # - Single-pass white effect tile (3,3): ~92% alpha (224..246) for sky readability
+    EM_PRIMARY = (218, 255)
+    EM_SECONDARY = (102, 146)
+    EM_FX = (224, 246)
 
     # (col, row): (diffuse_tile, emissive_tile_or_None)
     tiles: dict[tuple[int, int], tuple[Image.Image, Image.Image | None]] = {
         # Row 0: Bronze Spark (tier_20) & Emerald Gem (tier_40)
-        (0, 0): (
-            _voxel_tile((208, 132, 58), (128, 68, 26), (242, 178, 96), (255, 224, 152), "metal", 11),
-            None,
-        ),
+        (0, 0): (_voxel_tile(R_BRONZE, "metal", 11), None),
         (1, 0): (
-            _voxel_tile((255, 232, 156), (232, 178, 86), (255, 246, 204), (255, 255, 236), "solid_glow", 12),
-            _voxel_tile((235, 195, 108), (185, 135, 58), (255, 226, 152), (255, 248, 204), "solid_glow", 12),
+            _voxel_tile(R_STAR_CORE, "solid_glow", 12),
+            _voxel_tile(R_STAR_CORE, "solid_glow", 12, EM_PRIMARY),
         ),
-        (2, 0): (
-            _voxel_tile((32, 186, 88), (14, 104, 48), (82, 226, 128), (156, 250, 184), "crystal", 21),
-            None,
-        ),
+        (2, 0): (_voxel_tile(R_EMERALD, "crystal", 21), None),
         (3, 0): (
-            _voxel_tile((98, 244, 146), (40, 204, 100), (168, 255, 196), (232, 255, 238), "crystal", 22),
-            _voxel_tile((72, 232, 124), (32, 172, 82), (144, 255, 178), (214, 255, 224), "solid_glow", 22),
+            _voxel_tile(R_EMERALD_GLEAM, "crystal", 22),
+            _voxel_tile(R_EMERALD_GLEAM, "solid_glow", 22, EM_PRIMARY),
         ),
         # Row 1: Amethyst Crystal (tier_60) & Blaze Flame (tier_80)
-        (0, 1): (
-            _voxel_tile((150, 78, 224), (78, 32, 134), (192, 128, 248), (228, 184, 255), "crystal", 31),
-            None,
-        ),
+        (0, 1): (_voxel_tile(R_AMETHYST, "crystal", 31), None),
         (1, 1): (
-            _voxel_tile((208, 148, 255), (154, 92, 226), (234, 198, 255), (252, 238, 255), "crystal", 32),
-            _voxel_tile((178, 112, 245), (118, 62, 188), (216, 168, 255), (245, 222, 255), "solid_glow", 32),
+            _voxel_tile(R_AMETHYST_TIP, "crystal", 32),
+            _voxel_tile(R_AMETHYST_TIP, "solid_glow", 32, EM_PRIMARY),
         ),
         (2, 1): (
-            _voxel_tile((238, 106, 24), (176, 40, 14), (255, 166, 44), (255, 218, 86), "fire", 41),
-            _voxel_tile((226, 92, 18), (158, 34, 10), (255, 152, 36), (255, 204, 72), "fire", 41),
+            _voxel_tile(R_BLAZE_FIRE, "fire", 41),
+            _voxel_tile(R_BLAZE_FIRE, "fire", 41, EM_SECONDARY),
         ),
         (3, 1): (
-            _voxel_tile((255, 206, 68), (228, 144, 30), (255, 238, 132), (255, 252, 208), "fire", 42),
-            _voxel_tile((255, 196, 56), (216, 132, 22), (255, 232, 120), (255, 250, 198), "solid_glow", 42),
+            _voxel_tile(R_BLAZE_CORE, "fire", 42),
+            _voxel_tile(R_BLAZE_CORE, "solid_glow", 42, EM_PRIMARY),
         ),
         # Row 2: Master Crown (tier_100) & Heartkeeper
-        (0, 2): (
-            _voxel_tile((226, 174, 58), (148, 104, 28), (252, 214, 104), (255, 242, 172), "metal", 51),
-            None,
-        ),
+        (0, 2): (_voxel_tile(R_GOLD, "metal", 51), None),
         (1, 2): (
-            _voxel_tile((255, 222, 114), (206, 152, 48), (255, 242, 174), (255, 252, 220), "solid_glow", 52),
-            _voxel_tile((244, 204, 96), (186, 138, 44), (255, 232, 152), (255, 248, 206), "solid_glow", 52),
+            _voxel_tile(R_GOLD_BRIGHT, "metal", 52),
+            _voxel_tile(R_GOLD_BRIGHT, "solid_glow", 52, EM_SECONDARY),
         ),
         (2, 2): (
-            _voxel_tile((168, 26, 48), (92, 14, 28), (224, 52, 76), (255, 124, 142), "crystal", 53),
-            _voxel_tile((220, 36, 62), (148, 18, 36), (255, 76, 102), (255, 156, 170), "solid_glow", 53),
+            _voxel_tile(R_RUBY, "velvet_gem", 53),
+            _voxel_tile(R_RUBY, "solid_glow", 53, EM_PRIMARY),
         ),
         (3, 2): (
-            _voxel_tile((226, 68, 106), (146, 28, 56), (252, 126, 158), (255, 192, 212), "metal", 61),
-            _voxel_tile((196, 54, 88), (126, 22, 48), (242, 112, 146), (255, 178, 202), "solid_glow", 61),
+            _voxel_tile(R_HEART, "velvet_gem", 61),
+            _voxel_tile(R_HEART, "solid_glow", 61, EM_SECONDARY),
         ),
         # Row 3: Dragon Slayer & White Tinted Effect Tile
-        (0, 3): (
-            _voxel_tile((36, 26, 48), (18, 12, 26), (56, 40, 74), (82, 56, 108), "scales", 71),
-            None,
-        ),
-        (1, 3): (
-            _voxel_tile((74, 62, 88), (44, 34, 56), (108, 94, 124), (146, 128, 166), "metal", 72),
-            None,
-        ),
+        (0, 3): (_voxel_tile(R_DRAGON_DARK, "scales", 71), None),
+        (1, 3): (_voxel_tile(R_DRAGON_SLATE, "metal", 72), None),
         (2, 3): (
-            _voxel_tile((224, 72, 255), (156, 36, 212), (248, 142, 255), (255, 220, 255), "solid_glow", 73),
-            _voxel_tile((232, 78, 255), (172, 42, 226), (252, 154, 255), (255, 232, 255), "solid_glow", 73),
+            _voxel_tile(R_DRAGON_EYE, "solid_glow", 73),
+            _voxel_tile(R_DRAGON_EYE, "solid_glow", 73, EM_PRIMARY),
         ),
         (3, 3): (
-            _voxel_tile((244, 244, 244), (214, 214, 214), (252, 252, 252), (255, 255, 255), "solid_glow", 81),
-            _voxel_tile((244, 244, 244), (214, 214, 214), (252, 252, 252), (255, 255, 255), "solid_glow", 81),
+            _voxel_tile(R_WHITE, "white_accent", 81),
+            _voxel_tile(R_WHITE, "white_accent", 81, EM_FX),
         ),
     }
 
@@ -1234,10 +1325,13 @@ def main() -> None:
         image.save(OUT / name)
 
     badges_3d, badges_3d_emissive = badges_3d_atlases()
+    glow_sprite = badge_glow()
     badges_3d.save(ENTITY_OUT / "badges_3d.png")
     badges_3d_emissive.save(ENTITY_OUT / "badges_3d_emissive.png")
+    glow_sprite.save(ENTITY_OUT / "badge_glow.png")
     assets["entity/badges_3d.png"] = badges_3d
     assets["entity/badges_3d_emissive.png"] = badges_3d_emissive
+    assets["entity/badge_glow.png"] = glow_sprite
 
     names = list(assets)
     cols = 4
