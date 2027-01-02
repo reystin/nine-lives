@@ -2,6 +2,7 @@ package com.reystin.ninelives.client.render;
 
 import com.reystin.ninelives.NineLives;
 import com.reystin.ninelives.core.Badge;
+import com.reystin.ninelives.core.BadgeVfxMath;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
@@ -355,12 +356,13 @@ public final class Badge3DModels {
 		PartDefinition emHalo = er.addOrReplaceChild("crown_halo", CubeListBuilder.create(), PartPose.offset(0f, -5.05f, 0f));
 		for (int i = 0; i < 8; i++) {
 			float a = (float) (i * Math.PI / 4.0);
+			float dy = BadgeVfxMath.haloSegmentHalfHeightStagger(i);
 			PartPose segPose = PartPose.offsetAndRotation(Mth.cos(a) * 2.85f, 0f, Mth.sin(a) * 2.85f, 0f, -a, 0f);
 			solidHalo.addOrReplaceChild("h_" + i, CubeListBuilder.create()
-					.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-0.45f, -0.4f, -1.15f, 0.9f, 0.8f, 2.3f),
+					.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-0.45f, -0.4f - dy, -1.15f, 0.9f, 0.8f + dy * 2.0f, 2.3f),
 					segPose);
 			emHalo.addOrReplaceChild("h_" + i, CubeListBuilder.create()
-					.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-0.45f, -0.4f, -1.15f, 0.9f, 0.8f, 2.3f, GLOW_PUSH),
+					.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-0.45f, -0.4f - dy, -1.15f, 0.9f, 0.8f + dy * 2.0f, 2.3f, GLOW_PUSH),
 					segPose);
 		}
 
@@ -566,13 +568,15 @@ public final class Badge3DModels {
 	private static ModelPart buildHaloRing() {
 		MeshDefinition mesh = new MeshDefinition();
 		PartDefinition root = mesh.getRoot();
-		// 8 утолщённых воксельных сегментов по окружности радиуса 7.6px (плотно стыкуются и читаются на облаках)
+		// 8 утолщённых воксельных сегментов по окружности радиуса 7.6px (плотно стыкуются и читаются на облаках,
+		// микро-разнос по Y на чётных/нечётных сегментах исключает компланарный z-fighting на стыках).
 		for (int i = 0; i < 8; i++) {
 			float angle = (float) (i * Math.PI / 4.0);
 			float r = 7.6f;
+			float dy = BadgeVfxMath.haloSegmentHalfHeightStagger(i);
 			PartPose seg = PartPose.offsetAndRotation(Mth.cos(angle) * r, 0f, Mth.sin(angle) * r, 0f, -angle, 0f);
 			root.addOrReplaceChild("seg_" + i, CubeListBuilder.create()
-					.texOffs(U_WHITE, V_WHITE).addBox(-0.725f, -0.675f, -3.05f, 1.45f, 1.35f, 6.1f),
+					.texOffs(U_WHITE, V_WHITE).addBox(-0.725f, -0.675f - dy, -3.05f, 1.45f, 1.35f + dy * 2.0f, 6.1f),
 					seg);
 		}
 		return bake(mesh);

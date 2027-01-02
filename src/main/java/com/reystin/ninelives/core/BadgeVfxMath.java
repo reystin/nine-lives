@@ -65,6 +65,28 @@ public final class BadgeVfxMath {
 		return (clampedAlpha << 24) | (primaryArgb & 0x00FFFFFF);
 	}
 
+	/**
+	 * Чередующийся микро-разнос половины высоты (в пикселях модели) для чётных/нечётных сегментов
+	 * восьмиугольных колец ({@code haloRing}, {@code crown_halo}), устраняющий компланарный z-fighting на стыках.
+	 */
+	public static float haloSegmentHalfHeightStagger(int segmentIndex) {
+		return (segmentIndex & 1) == 0 ? 0.015f : 0.0f;
+	}
+
+	/**
+	 * Определяет, рендерится ли бейдж в 3D-мире (нужно вращать billboard по {@code mainCamera().rotation()})
+	 * или в GUI-портрете инвентаря ({@code GuiEntityRenderer}, камера уже смотрит строго по -Z).
+	 * Учитывает инверсию оси Y для перевёрнутых игроков ({@code Dinnerbone} / {@code Grumm}).
+	 */
+	public static boolean isWorldBillboard(float poseM11, boolean isUpsideDown) {
+		return (poseM11 < 0.0f) ^ isUpsideDown;
+	}
+
+	/** Единая проверка активности анимаций бейджа (уважает тумблер анимаций и {@code spinSpeed > 0}). */
+	public static boolean shouldAnimate(boolean configAnimations, float spinSpeed) {
+		return configAnimations && Float.isFinite(spinSpeed) && spinSpeed > 0.0f;
+	}
+
 	private static float clamp01(float value) {
 		if (!Float.isFinite(value)) return 0.0f;
 		return Math.max(0.0f, Math.min(1.0f, value));

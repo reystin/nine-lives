@@ -1341,4 +1341,35 @@ public class NineLivesGameTests {
 				"glowTintArgb clamps overflow alpha to 255");
 		helper.succeed();
 	}
+
+	/** Фиксы финального ревью: анти-z-fighting стыков нимба, billboard для Dinnerbone/GUI и заморозка при spinSpeed == 0. */
+	@GameTest
+	public void badgeVfxMathReviewFixesHaloStaggerBillboardAndSpinFreeze(GameTestHelper helper) {
+		// 1. Все 8 соседних сегментов нимба (включая стык 7 -> 0) имеют строго разную высоту по Y (нет coplanar z-fighting).
+		for (int i = 0; i < 8; i++) {
+			float curr = com.reystin.ninelives.core.BadgeVfxMath.haloSegmentHalfHeightStagger(i);
+			float next = com.reystin.ninelives.core.BadgeVfxMath.haloSegmentHalfHeightStagger((i + 1) % 8);
+			isTrue(helper, Math.abs(curr - next) >= 0.01f,
+					"adjacent halo segments " + i + " and " + ((i + 1) % 8) + " must not be coplanar");
+			isTrue(helper, curr >= 0.0f && curr <= 0.05f, "stagger stays imperceptibly small, got " + curr);
+		}
+
+		// 2. Определение 3D-мира vs GUI-портрета работает и для обычных игроков, и для Dinnerbone/Grumm (isUpsideDown).
+		isTrue(helper, com.reystin.ninelives.core.BadgeVfxMath.isWorldBillboard(-0.69f, false),
+				"normal world player uses camera billboard");
+		isTrue(helper, com.reystin.ninelives.core.BadgeVfxMath.isWorldBillboard(0.69f, true),
+				"upside-down Dinnerbone world player still uses camera billboard");
+		isFalse(helper, com.reystin.ninelives.core.BadgeVfxMath.isWorldBillboard(0.69f, false),
+				"normal InventoryScreen GUI portrait stays screen-aligned");
+		isFalse(helper, com.reystin.ninelives.core.BadgeVfxMath.isWorldBillboard(-0.69f, true),
+				"upside-down Dinnerbone InventoryScreen GUI portrait stays screen-aligned");
+
+		// 3. Внутренние анимации рига замораживаются при spinSpeed == 0 или выключенных анимациях.
+		isTrue(helper, com.reystin.ninelives.core.BadgeVfxMath.shouldAnimate(true, 1.0f), "animates when enabled and spin > 0");
+		isFalse(helper, com.reystin.ninelives.core.BadgeVfxMath.shouldAnimate(true, 0.0f), "freezes when spinSpeed == 0");
+		isFalse(helper, com.reystin.ninelives.core.BadgeVfxMath.shouldAnimate(false, 1.5f), "freezes when animations == false");
+		isFalse(helper, com.reystin.ninelives.core.BadgeVfxMath.shouldAnimate(true, Float.NaN), "NaN spinSpeed freezes safely");
+		isFalse(helper, com.reystin.ninelives.core.BadgeVfxMath.shouldAnimate(true, -0.5f), "negative spinSpeed freezes safely");
+		helper.succeed();
+	}
 }

@@ -74,18 +74,18 @@ public final class OverheadBadgeRenderLayer extends RenderLayer<AvatarRenderStat
 
 		// Мягкий радиальный billboard-bloom позади модели (рендерится ДО модели, только при glow == true).
 		if (style.glow()) {
-			submitBillboardGlow(poseStack, collector, rig.palette().primaryArgb());
+			submitBillboardGlow(poseStack, collector, rig.palette().primaryArgb(), state.isUpsideDown);
 		}
 
 		// Вращение и лёгкий динамический наклон 3D-модели, чтобы грани по-разному ловили свет мира.
 		poseStack.pushPose();
-		boolean animateSpin = anim && effectiveSpin > 0f;
+		boolean animateSpin = BadgeVfxMath.shouldAnimate(anim, style.spinSpeed());
 		float modelYawDeg = animateSpin ? (t * 2.4f * effectiveSpin) : 28.0f;
 		poseStack.rotateDegrees(Axis.YP, modelYawDeg);
 		poseStack.rotateDegrees(Axis.XP, BadgeVfxMath.tiltXDeg(t, animateSpin));
 		poseStack.rotateDegrees(Axis.ZP, BadgeVfxMath.tiltZDeg(t, animateSpin));
 
-		rig.applyAnimation(t, anim);
+		rig.applyAnimation(t, animateSpin);
 
 		// Основная воксельная модель (освещается светом мира, тест глубины включён).
 		collector.submitModelPart(
@@ -113,7 +113,8 @@ public final class OverheadBadgeRenderLayer extends RenderLayer<AvatarRenderStat
 	 * В 26.3 {@link RenderTypes#eyes} использует {@code BlendFunction.TRANSLUCENT} без записи глубины,
 	 * поэтому непрозрачная модель вырезает свой силуэт поверх ореола, а на светлом небе нет пересвета.
 	 */
-	private static void submitBillboardGlow(PoseStack poseStack, SubmitNodeCollector collector, int primaryArgb) {
+	private static void submitBillboardGlow(PoseStack poseStack, SubmitNodeCollector collector,
+			int primaryArgb, boolean isUpsideDown) {
 		Matrix4f cur = poseStack.last().pose();
 		float worldScale = Mth.sqrt(
 				cur.m00() * cur.m00() + cur.m01() * cur.m01() + cur.m02() * cur.m02());
@@ -121,9 +122,7 @@ public final class OverheadBadgeRenderLayer extends RenderLayer<AvatarRenderStat
 
 		PoseStack billboard = new PoseStack();
 		billboard.translate(cur.m30(), cur.m31(), cur.m32());
-		// В 3D-мире LivingEntityRenderer перевернул ось Y (m11 < 0), а view-матрица содержит поворот камеры;
-		// в GUI-портрете инвентаря (GuiEntityRenderer) ось Y уже инвертирована обратно (m11 >= 0) и камера смотрит по -Z.
-		if (cur.m11() < 0.0f) {
+		if (BadgeVfxMath.isWorldBillboard(cur.m11(), isUpsideDown)) {
 			billboard.rotate(Minecraft.getInstance().gameRenderer.mainCamera().rotation());
 		}
 		billboard.translate(0.0f, 0.0f, GLOW_DEPTH_OFFSET * worldScale);
