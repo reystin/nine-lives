@@ -42,13 +42,17 @@ public final class Showcase {
 	/** Отдельный сценарий: выбор BACAP → реальная авто-установка с Modrinth. */
 	private static final boolean AUTO_BACAP = Boolean.getBoolean("ninelives.showcase.bacap");
 	/** Студийная фотозона день/ночь для всех 8 3D-бейджей (активируется -Dninelives.photozone=true или одноразовым файлом-триггером). */
-	private static final boolean PHOTOZONE = Boolean.getBoolean("ninelives.photozone") || consumePhotoZoneTrigger();
+	private static final boolean PHOTOZONE = Boolean.getBoolean("ninelives.photozone") || consumeTrigger("ninelives_photozone.trigger");
+	/** Расширенная киносъёмка для GitHub README: свежие скриншоты + 3 серии кадров для GIF (движение, орбита на закате, ночной огонёк). */
+	private static final boolean MEDIASHOW = Boolean.getBoolean("ninelives.mediashow") || consumeTrigger("ninelives_mediashow.trigger");
 	private static int tick;
 	private static int phase;
 	private static boolean wasInLevel;
-	private static final String WORLD = PHOTOZONE
-			? "nlphotozone"
-			: (AUTO_BACAP ? "nlbacap" + (System.currentTimeMillis() / 1000) : "nlshowcase");
+	private static final String WORLD = MEDIASHOW
+			? "nlmediashow"
+			: (PHOTOZONE
+					? "nlphotozone"
+					: (AUTO_BACAP ? "nlbacap" + (System.currentTimeMillis() / 1000) : "nlshowcase"));
 
 	private record PhotoShot(String file, String badgeId, BadgeStyle style, int waitTicks) {
 	}
@@ -68,14 +72,18 @@ public final class Showcase {
 	private static int photoIdx;
 	private static boolean photoNight;
 	private static CameraType prevCameraType;
+	private static int mediaBaseX;
+	private static int mediaBaseY;
+	private static int mediaBaseZ;
+	private static int mediaFrame;
 
 	private Showcase() {
 	}
 
-	private static boolean consumePhotoZoneTrigger() {
+	private static boolean consumeTrigger(String fileName) {
 		try {
 			java.nio.file.Path trigger = net.fabricmc.loader.api.FabricLoader.getInstance()
-					.getGameDir().resolve("ninelives_photozone.trigger");
+					.getGameDir().resolve(fileName);
 			if (java.nio.file.Files.exists(trigger)) {
 				java.nio.file.Files.deleteIfExists(trigger);
 				return true;
@@ -86,8 +94,9 @@ public final class Showcase {
 	}
 
 	public static void init() {
-		if (!ENABLED && !PHOTOZONE) return;
-		NineLives.LOGGER.info("[Nine Lives] {} mode enabled", PHOTOZONE ? "PHOTOZONE" : "SHOWCASE");
+		if (!ENABLED && !PHOTOZONE && !MEDIASHOW) return;
+		String mode = MEDIASHOW ? "MEDIASHOW" : (PHOTOZONE ? "PHOTOZONE" : "SHOWCASE");
+		NineLives.LOGGER.info("[Nine Lives] {} mode enabled", mode);
 		ClientTickEvents.END_CLIENT_TICK.register(Showcase::tick);
 	}
 
@@ -101,13 +110,14 @@ public final class Showcase {
 		wasInLevel = inLevel;
 		if (mc.level == null) {
 			if (tick % 40 == 0) {
+				boolean studioMode = PHOTOZONE || MEDIASHOW;
 				var screen = mc.gui.screen();
 				if (screen instanceof net.minecraft.client.gui.screens.AccessibilityOnboardingScreen onboarding) {
 					onboarding.onClose();
-				} else if (PHOTOZONE && screen != null && !(screen instanceof TitleScreen)
+				} else if (studioMode && screen != null && !(screen instanceof TitleScreen)
 						&& (screen.getClass().getName().toLowerCase(java.util.Locale.ROOT).contains("modernfix")
 								|| screen.getTitle().getString().toLowerCase(java.util.Locale.ROOT).contains("modernfix"))) {
-					NineLives.LOGGER.info("[Nine Lives] photozone: dismissing startup warning screen {} ({})",
+					NineLives.LOGGER.info("[Nine Lives] studio: dismissing startup warning screen {} ({})",
 							screen.getClass().getSimpleName(), screen.getTitle().getString());
 					screen.onClose();
 					if (mc.gui.screen() == screen) {
@@ -118,8 +128,8 @@ public final class Showcase {
 					GameType gt = PHOTOZONE ? GameType.CREATIVE : GameType.SURVIVAL;
 					mc.createWorldOpenFlows().createFreshLevel(WORLD,
 							new LevelSettings(WORLD, gt, LevelSettings.DifficultySettings.DEFAULT, true, WorldDataConfiguration.DEFAULT),
-							new WorldOptions("ninelives".hashCode(), !PHOTOZONE, false),
-							PHOTOZONE
+							new WorldOptions("ninelives".hashCode(), !studioMode, false),
+							studioMode
 									? registries -> registries.lookupOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET)
 											.getOrThrow(WorldPresets.FLAT).value().createWorldDimensions()
 									: WorldPresets::createNormalWorldDimensions,
@@ -137,6 +147,11 @@ public final class Showcase {
 		if ((current instanceof ModeSelectScreen && phase < 8)
 				|| (inLevel && current instanceof net.minecraft.client.gui.screens.PauseScreen)) {
 			mc.gui.setScreen(null);
+		}
+
+		if (MEDIASHOW) {
+			tickMediaShow(mc, server);
+			return;
 		}
 
 		if (PHOTOZONE) {
@@ -407,6 +422,246 @@ public final class Showcase {
 					mc.stop();
 				}
 			}
+		}
+	}
+
+	/**
+	 * Киносъёмка для GitHub README: строит аллею с фонарями в суперплоском мире,
+	 * снимает 4 свежих статичных кадра + 3 плавные серии кадров для GIF
+	 * (бег и прыжок от 3-го лица, прогулка с орбитальным бейджем на закате, ночной живой огонёк).
+	 */
+	private static void tickMediaShow(Minecraft mc, MinecraftServer server) {
+		String playerName = mc.player.getGameProfile().name();
+		switch (phase) {
+			case 0 -> {
+				// Ждём полного закрытия экрана «Loading terrain...», иначе первые кадры поймают экран загрузки.
+				if (mc.gui.screen() != null) {
+					tick = 0;
+					return;
+				}
+				if (tick == 10) {
+					prevCameraType = mc.options.getCameraType();
+					mediaBaseX = mc.player.getBlockX();
+					mediaBaseY = mc.player.getBlockY();
+					mediaBaseZ = mc.player.getBlockZ();
+					cmd(server, "ninelives mode vanilla");
+					cmd(server, "difficulty peaceful");
+					cmd(server, "weather clear 999999");
+					cmd(server, "time set 2200");
+					cmd(server, "gamemode survival " + playerName);
+					cmd(server, "ninelives set " + playerName + " 12");
+					cmd(server, "ninelives badge give " + playerName + " all");
+					// Строим приподнятую (+1 блок над травой) каменную аллею с живой изгородью и фонарями вдоль -Z.
+					int bx = mediaBaseX;
+					int by = mediaBaseY + 1;
+					int bz = mediaBaseZ;
+					mediaBaseY = by;
+					cmd(server, String.format(java.util.Locale.ROOT,
+							"fill %d %d %d %d %d %d minecraft:air",
+							bx - 6, by, bz + 8, bx + 6, by + 8, bz - 64));
+					cmd(server, String.format(java.util.Locale.ROOT,
+							"fill %d %d %d %d %d %d minecraft:stone_bricks",
+							bx - 2, by - 1, bz + 6, bx + 2, by - 1, bz - 62));
+					cmd(server, String.format(java.util.Locale.ROOT,
+							"fill %d %d %d %d %d %d minecraft:polished_deepslate",
+							bx, by - 1, bz + 6, bx, by - 1, bz - 62));
+					cmd(server, String.format(java.util.Locale.ROOT,
+							"fill %d %d %d %d %d %d minecraft:cobblestone",
+							bx - 3, by - 1, bz + 6, bx - 3, by - 1, bz - 62));
+					cmd(server, String.format(java.util.Locale.ROOT,
+							"fill %d %d %d %d %d %d minecraft:cobblestone",
+							bx + 3, by - 1, bz + 6, bx + 3, by - 1, bz - 62));
+					cmd(server, String.format(java.util.Locale.ROOT,
+							"fill %d %d %d %d %d %d minecraft:oak_leaves[persistent=true]",
+							bx - 4, by - 1, bz + 4, bx - 4, by, bz - 60));
+					cmd(server, String.format(java.util.Locale.ROOT,
+							"fill %d %d %d %d %d %d minecraft:oak_leaves[persistent=true]",
+							bx + 4, by - 1, bz + 4, bx + 4, by, bz - 60));
+					for (int z = bz + 2; z >= bz - 58; z -= 8) {
+						for (int dx : new int[]{-3, 3}) {
+							cmd(server, String.format(java.util.Locale.ROOT,
+									"fill %d %d %d %d %d %d minecraft:spruce_fence",
+									bx + dx, by, z, bx + dx, by + 1, z));
+							cmd(server, String.format(java.util.Locale.ROOT,
+									"setblock %d %d %d minecraft:lantern",
+									bx + dx, by + 2, z));
+						}
+					}
+					cmd(server, String.format(java.util.Locale.ROOT,
+							"tp %s %.1f %.1f %.1f 180 6", playerName, bx + 0.5, (double) by, bz + 2.5));
+					mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+					ClientPlayBridge.selectBadge(Badge.TIER_100.id);
+					ClientPlayBridge.setBadgeStyle(new BadgeStyle(
+							BadgeStyle.Position.ABOVE_HEAD, BadgeStyle.Effect.HALO_RING, 0.0f, 1.15f, 1.0f, true));
+				}
+				if (tick >= 12) {
+					cleanOverlays(mc);
+					parkCursor(mc);
+					ClientState.hudFloats.clear();
+					mc.player.setYRot(180.0f);
+					mc.player.setYBodyRot(180.0f);
+					mc.player.setYHeadRot(180.0f);
+					mc.player.setXRot(6.0f);
+				}
+				// Даём 60 тиков после /fill, чтобы все чанки и свет фонарей полностью прогрузились.
+				if (tick >= 70) {
+					snap(mc, "nl_media_crown_halo");
+					log("mediashow: snapped nl_media_crown_halo");
+					ClientPlayBridge.selectBadge(Badge.DRAGON_SLAYER.id);
+					ClientPlayBridge.setBadgeStyle(new BadgeStyle(
+							BadgeStyle.Position.SHOULDER_RIGHT, BadgeStyle.Effect.SPARKLES, 0.0f, 1.15f, 1.0f, true));
+					next();
+				}
+			}
+			case 1 -> {
+				cleanOverlays(mc);
+				parkCursor(mc);
+				ClientState.hudFloats.clear();
+				mc.player.setYRot(166.0f);
+				mc.player.setYBodyRot(166.0f);
+				mc.player.setYHeadRot(166.0f);
+				mc.player.setXRot(6.0f);
+				if (tick >= 22) {
+					snap(mc, "nl_media_dragon_shoulder");
+					log("mediashow: snapped nl_media_dragon_shoulder");
+					ClientPlayBridge.selectBadge(Badge.HEARTKEEPER.id);
+					ClientPlayBridge.setBadgeStyle(new BadgeStyle(
+							BadgeStyle.Position.ABOVE_HEAD, BadgeStyle.Effect.ORBIT_RUNES, 0.0f, 1.15f, 1.0f, true));
+					next();
+				}
+			}
+			case 2 -> {
+				cleanOverlays(mc);
+				parkCursor(mc);
+				ClientState.hudFloats.clear();
+				mc.player.setYRot(180.0f);
+				mc.player.setYBodyRot(180.0f);
+				mc.player.setYHeadRot(180.0f);
+				mc.player.setXRot(6.0f);
+				if (tick >= 22) {
+					snap(mc, "nl_media_heart_runes");
+					log("mediashow: snapped nl_media_heart_runes");
+					ClientPlayBridge.selectBadge(Badge.TIER_100.id);
+					ClientPlayBridge.setBadgeStyle(new BadgeStyle(
+							BadgeStyle.Position.ABOVE_HEAD, BadgeStyle.Effect.HALO_RING, 0.0f, 1.10f, 1.0f, true));
+					mc.gui.setScreen(new InventoryScreen(mc.player));
+					next();
+				}
+			}
+			case 3 -> {
+				cleanOverlays(mc);
+				parkCursor(mc);
+				ClientState.hudFloats.clear();
+				if (tick >= 22) {
+					snap(mc, "nl_media_inventory");
+					log("mediashow: snapped nl_media_inventory");
+					mc.gui.setScreen(null);
+					// Подготовка GIF 1: бег + прыжок по аллее от 3-го лица (Корона + нимб)
+					cmd(server, "effect give " + playerName + " minecraft:saturation 30 5 true");
+					cmd(server, String.format(java.util.Locale.ROOT,
+							"tp %s %.1f %.1f %.1f 180 8", playerName, mediaBaseX + 0.5, (double) mediaBaseY, mediaBaseZ + 2.5));
+					mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+					ClientPlayBridge.selectBadge(Badge.TIER_100.id);
+					ClientPlayBridge.setBadgeStyle(new BadgeStyle(
+							BadgeStyle.Position.ABOVE_HEAD, BadgeStyle.Effect.HALO_RING, 0.0f, 1.18f, 1.0f, true));
+					mediaFrame = 0;
+					next();
+				}
+			}
+			case 4 -> {
+				// GIF 1: бег и прыжок по аллее (36 кадров, шаг 2 тика = 3.6с движения)
+				cleanOverlays(mc);
+				parkCursor(mc);
+				ClientState.hudFloats.clear();
+				mc.player.setYRot(180.0f);
+				mc.player.setXRot(8.0f);
+				if (tick >= 12) {
+					mc.options.keyUp.setDown(true);
+					mc.options.keySprint.setDown(true);
+					mc.player.setSprinting(true);
+					// Аккуратный прыжок в середине ролика (на тиках 38..41)
+					mc.options.keyJump.setDown(tick >= 38 && tick <= 41);
+					if (tick >= 16 && (tick - 16) % 2 == 0) {
+						snap(mc, String.format(java.util.Locale.ROOT, "nl_gif_move_%03d", mediaFrame++));
+					}
+					if (mediaFrame >= 36) {
+						mc.options.keyUp.setDown(false);
+						mc.options.keySprint.setDown(false);
+						mc.options.keyJump.setDown(false);
+						log("mediashow: captured 36 frames for nl_gif_move");
+						// Подготовка GIF 2: закатная прогулка к камере с орбитальным Heartkeeper
+						cmd(server, "time set 12780");
+						cmd(server, String.format(java.util.Locale.ROOT,
+								"tp %s %.1f %.1f %.1f 180 4", playerName, mediaBaseX + 0.5, (double) mediaBaseY, mediaBaseZ + 2.5));
+						mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+						ClientPlayBridge.selectBadge(Badge.HEARTKEEPER.id);
+						ClientPlayBridge.setBadgeStyle(new BadgeStyle(
+								BadgeStyle.Position.ORBIT_HEAD, BadgeStyle.Effect.ORBIT_RUNES, 0.05f, 1.12f, 1.15f, true));
+						mediaFrame = 0;
+						next();
+					}
+				}
+			}
+			case 5 -> {
+				// GIF 2: закатная прогулка к камере + 3D-орбита вокруг головы (36 кадров)
+				cleanOverlays(mc);
+				parkCursor(mc);
+				ClientState.hudFloats.clear();
+				mc.player.setYRot(180.0f);
+				mc.player.setXRot(4.0f);
+				if (tick >= 20) {
+					mc.options.keyUp.setDown(true);
+					mc.options.keySprint.setDown(false);
+					mc.options.keyJump.setDown(false);
+					if (tick >= 24 && (tick - 24) % 2 == 0) {
+						snap(mc, String.format(java.util.Locale.ROOT, "nl_gif_orbit_%03d", mediaFrame++));
+					}
+					if (mediaFrame >= 36) {
+						mc.options.keyUp.setDown(false);
+						log("mediashow: captured 36 frames for nl_gif_orbit");
+						// Подготовка GIF 3: ночной крупный план живого огонька TIER_80
+						cmd(server, "time set 18000");
+						cmd(server, String.format(java.util.Locale.ROOT,
+								"tp %s %.1f %.1f %.1f 180 6", playerName, mediaBaseX + 0.5, (double) mediaBaseY, mediaBaseZ + 2.5));
+						mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+						ClientPlayBridge.selectBadge(Badge.TIER_80.id);
+						ClientPlayBridge.setBadgeStyle(new BadgeStyle(
+								BadgeStyle.Position.ABOVE_HEAD, BadgeStyle.Effect.SPARKLES, 0.0f, 1.22f, 1.0f, true));
+						mediaFrame = 0;
+						next();
+					}
+				}
+			}
+			case 6 -> {
+				// GIF 3: ночной живой 3D-огонёк TIER_80 (36 кадров танцующих языков пламени и угольков)
+				cleanOverlays(mc);
+				parkCursor(mc);
+				ClientState.hudFloats.clear();
+				mc.player.setYRot(180.0f);
+				mc.player.setYBodyRot(180.0f);
+				mc.player.setYHeadRot(180.0f);
+				mc.player.setXRot(6.0f);
+				if (tick >= 24 && (tick - 24) % 2 == 0) {
+					snap(mc, String.format(java.util.Locale.ROOT, "nl_gif_flame_%03d", mediaFrame++));
+				}
+				if (mediaFrame >= 36) {
+					log("mediashow: captured 36 frames for nl_gif_flame");
+					next();
+				}
+			}
+			case 7 -> {
+				// Даём IO-пулу гарантированно дописать все PNG и восстанавливаем камеру игрока.
+				if (tick >= 50) {
+					mc.options.keyUp.setDown(false);
+					mc.options.keySprint.setDown(false);
+					mc.options.keyJump.setDown(false);
+					mc.options.setCameraType(prevCameraType != null ? prevCameraType : CameraType.FIRST_PERSON);
+					ClientPlayBridge.setBadgeStyle(BadgeStyle.DEFAULT);
+					log("mediashow: done, stopping");
+					mc.stop();
+				}
+			}
+			default -> mc.stop();
 		}
 	}
 

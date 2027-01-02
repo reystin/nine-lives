@@ -13,7 +13,7 @@
 [![Java 25](https://img.shields.io/badge/Java-25-ED8B00?style=flat-square)](https://adoptium.net)
 [![Modrinth](https://img.shields.io/badge/Modrinth-ninelives-00AF5C?style=flat-square&logo=modrinth&logoColor=white)](https://modrinth.com/mod/ninelives)
 [![GitHub Release](https://img.shields.io/github/v/release/reystin/nine-lives?style=flat-square&color=D4A017&label=release)](https://github.com/reystin/nine-lives/releases/latest)
-[![GameTests](https://img.shields.io/badge/GameTests-61%20passing-2EA043?style=flat-square)](#сборка-и-тесты)
+[![GameTests](https://img.shields.io/badge/GameTests-65%20passing-2EA043?style=flat-square)](#сборка-и-тесты)
 [![License MIT](https://img.shields.io/badge/license-MIT-2F80ED?style=flat-square)](LICENSE)
 [![AI-assisted](https://img.shields.io/badge/AI--assisted-прозрачно-8A2BE2?style=flat-square)](#использование-ии)
 
@@ -60,27 +60,54 @@
 
 <br>
 
-### В игре и настройка стиля
+### Живые гифки в движении и ночное свечение
 
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/images/en/ninelives_badge3d_crown_halo.png" alt="3D-бейдж Корона Мастера с нимбом над головой"><br>
-      <sub><strong>Корона Мастера (100%)</strong> — Над головой + Нимб и искры</sub>
+      <img src="docs/images/gif/badge3d_movement.gif" alt="Демонстрация бега и прыжка с 3D-бейджем Корона Мастера"><br>
+      <sub><strong>Движение и прыжки</strong> — Корона Мастера (100%) + Нимб плавно следует за игроком</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/images/en/ninelives_badge3d_dragon_shoulder.png" alt="3D-бейдж Победитель Энда на плече"><br>
-      <sub><strong>Победитель Энда</strong> — На плече + Искры</sub>
+      <img src="docs/images/gif/badge3d_orbit_walk.gif" alt="Закатная прогулка с орбитальным 3D-бейджем Хранитель сердец"><br>
+      <sub><strong>Прогулка на закате и 3D-орбита</strong> — Хранитель сердец вращается вокруг головы + руны</sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/images/en/ninelives_badge3d_heart_runes.png" alt="3D-бейдж Хранитель сердец с орбитальными кристаллами"><br>
-      <sub><strong>Хранитель сердец</strong> — Над головой + Орбитальные кристаллы</sub>
+      <img src="docs/images/gif/badge3d_flame_night.gif" alt="Анимированный 3D-огонёк 80% ночью"><br>
+      <sub><strong>Пламя ифрита (80%) ночью</strong> — Живой анимированный огонёк, угольки и ночное свечение</sub>
     </td>
     <td align="center" width="50%">
       <img src="docs/images/en/ninelives_config_3d.png" alt="Вкладка настройки 3D-бейджа в меню Nine Lives"><br>
       <sub><strong>Вкладка «3D-бейдж»</strong> — Стиль синхронизируется всем игрокам</sub>
+    </td>
+  </tr>
+</table>
+
+### Все 8 бейджей — День и Ночь в игре
+
+<div align="center">
+  <img src="docs/images/badge3d_day_night_showcase.png" alt="Сравнение всех 8 3D-бейджей днём и ночью в Minecraft" width="100%">
+  <br>
+  <sub>Живое сравнение всех 8 моделей в Minecraft 26.3 <strong>днём (6000)</strong> и <strong>ночью (18000)</strong> — мягкий bloom в духе Complementary и emissive-подсветка читаются и на ярком небе, и в полной темноте.</sub>
+</div>
+
+<br>
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/images/en/ninelives_badge3d_crown_halo.png" alt="3D-бейдж Корона Мастера с нимбом над головой"><br>
+      <sub><strong>Корона Мастера (100%)</strong> — Над головой + Нимб и искры</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/images/en/ninelives_badge3d_dragon_shoulder.png" alt="3D-бейдж Победитель Энда на плече"><br>
+      <sub><strong>Победитель Энда</strong> — На плече + Искры</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/images/en/ninelives_badge3d_heart_runes.png" alt="3D-бейдж Хранитель сердец с орбитальными кристаллами"><br>
+      <sub><strong>Хранитель сердец</strong> — Над головой + Орбитальные кристаллы</sub>
     </td>
   </tr>
 </table>
@@ -104,7 +131,7 @@
 | 1 | **Бронзовая искра** | `tier_20` | `✦` | 4-лучевая бронзовая звезда со светящимся ядром | Выполнить 20% достижений режима |
 | 2 | **Изумрудный камень** | `tier_40` | `◆` | Гранёный наклонный кристалл изумруда | Выполнить 40% достижений режима |
 | 3 | **Аметистовый кристалл** | `tier_60` | `❖` | Друза из 5 светящихся кристаллов аметиста | Выполнить 60% достижений режима |
-| 4 | **Пламя ифрита** | `tier_80` | `✹` | Огненное ядро с 3 орбитальными стержнями ифрита | Выполнить 80% достижений режима |
+| 4 | **Пламя ифрита** | `tier_80` | `✹` | Живой анимированный 3D-огонёк с танцующими языками пламени и угольками | Выполнить 80% достижений режима |
 | 5 | **Корона Мастера** | `tier_100` | `♛` | Золотая корона с самоцветами и парящим нимбом | Выполнить 100% достижений режима |
 | 6 | **Хранитель сердец** | `heartkeeper` | `♥` | Объёмное сердце с машущими золотыми крыльями | Оживить наблюдателя или передать 5 жизней |
 | 7 | **Победитель Энда** | `dragon_slayer` | `☠` | Голова Дракона Края с живой челюстью и неоновыми глазами | Победить Дракона Края |
@@ -177,6 +204,7 @@
 | `/ninelives get\|info [игрок]` | Все | Показать жизни, порог здоровья и прогресс режима |
 | `/ninelives give <игрок> [кол-во]` | Все | Передать жизни или оживить наблюдателя (остаётся ≥ 1) |
 | `/ninelives badge <id\|none>` | Все | Выбрать или скрыть открытый Tab/3D-бейдж |
+| `/ninelives badge give [игрок] <id\|all>` | OP | Выдать конкретный бейдж или все 8 бейджей игроку |
 | `/ninelives mastery [menu\|master\|off\|active]` | Все / OP | Открыть меню 100% или сменить режим (OP может указать `[игрок]`) |
 | `/ninelives progress [игрок] <0..100>` | OP | Выдать или отозвать достижения режима до нужного процента |
 | `/ninelives set\|add\|reset <игрок> [n]` | OP | Изменить количество жизней игрока напрямую |
@@ -215,7 +243,7 @@
 # Разработка и проверка
 ./gradlew runClient                 # Запуск клиента с модом
 ./gradlew runServer                 # Запуск выделенного сервера
-./gradlew runGametestServer         # 61 геймтест Fabric (отчёт: run/gametest-report.xml)
+./gradlew runGametestServer         # 65 геймтестов Fabric (отчёт: run/gametest-report.xml)
 ./gradlew runShowcaseClient         # Автоскриншоты интерфейса и 3D-бейджей (run/screenshots)
 ```
 

@@ -13,7 +13,7 @@
 [![Java 25](https://img.shields.io/badge/Java-25-ED8B00?style=flat-square)](https://adoptium.net)
 [![Modrinth](https://img.shields.io/badge/Modrinth-ninelives-00AF5C?style=flat-square&logo=modrinth&logoColor=white)](https://modrinth.com/mod/ninelives)
 [![GitHub Release](https://img.shields.io/github/v/release/reystin/nine-lives?style=flat-square&color=D4A017&label=release)](https://github.com/reystin/nine-lives/releases/latest)
-[![GameTests](https://img.shields.io/badge/GameTests-61%20passing-2EA043?style=flat-square)](#building-from-source)
+[![GameTests](https://img.shields.io/badge/GameTests-65%20passing-2EA043?style=flat-square)](#building-from-source)
 [![License MIT](https://img.shields.io/badge/license-MIT-2F80ED?style=flat-square)](LICENSE)
 [![AI-assisted](https://img.shields.io/badge/AI--assisted-transparent-8A2BE2?style=flat-square)](#ai-disclosure)
 
@@ -60,27 +60,54 @@ Unlock **8 custom badges** as you progress. Each badge renders both as a **4-fra
 
 <br>
 
-### Live In-Game & Customization
+### Live Motion & Night Glow
 
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/images/en/ninelives_badge3d_crown_halo.png" alt="Master Crown 3D badge with Halo ring above head"><br>
-      <sub><strong>Master Crown (100%)</strong> — Above head + Halo ring</sub>
+      <img src="docs/images/gif/badge3d_movement.gif" alt="Live sprint and jump movement demo with Master Crown 3D badge"><br>
+      <sub><strong>Live Movement &amp; Jump</strong> — Master Crown (100%) + Halo ring tracking sprints &amp; jumps</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/images/en/ninelives_badge3d_dragon_shoulder.png" alt="Dragon Slayer 3D badge perched on right shoulder"><br>
-      <sub><strong>Dragon Slayer</strong> — Right shoulder + Sparkles</sub>
+      <img src="docs/images/gif/badge3d_orbit_walk.gif" alt="Twilight walk demo with Heartkeeper orbiting player head"><br>
+      <sub><strong>Twilight Walk &amp; 3D Orbit</strong> — Heartkeeper orbiting head + orbiting crystals</sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/images/en/ninelives_badge3d_heart_runes.png" alt="Heartkeeper 3D badge with orbiting crystals"><br>
-      <sub><strong>Heartkeeper</strong> — Above head + Orbiting crystals</sub>
+      <img src="docs/images/gif/badge3d_flame_night.gif" alt="Animated living 3D flame badge glowing at night"><br>
+      <sub><strong>Blaze Flame (80%) at Night</strong> — Living animated 3D tongues, rising embers &amp; bloom</sub>
     </td>
     <td align="center" width="50%">
       <img src="docs/images/en/ninelives_config_3d.png" alt="3D Badge customization tab in Nine Lives settings"><br>
       <sub><strong>3D Badge Settings</strong> — Server-synced style visible to everyone</sub>
+    </td>
+  </tr>
+</table>
+
+### All 8 Badges — Day &amp; Night In-Game
+
+<div align="center">
+  <img src="docs/images/badge3d_day_night_showcase.png" alt="All 8 3D overhead badges compared in Minecraft daylight and night" width="100%">
+  <br>
+  <sub>Unedited Minecraft 26.3 studio comparison of all 8 models in <strong>Daylight (6000)</strong> and <strong>Midnight (18000)</strong> — soft Complementary-style bloom and emissive glow stay crisp in both bright sky and pitch dark.</sub>
+</div>
+
+<br>
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/images/en/ninelives_badge3d_crown_halo.png" alt="Master Crown 3D badge with Halo ring above head"><br>
+      <sub><strong>Master Crown (100%)</strong> — Above head + Halo ring</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/images/en/ninelives_badge3d_dragon_shoulder.png" alt="Dragon Slayer 3D badge perched on right shoulder"><br>
+      <sub><strong>Dragon Slayer</strong> — Right shoulder + Sparkles</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/images/en/ninelives_badge3d_heart_runes.png" alt="Heartkeeper 3D badge with orbiting crystals"><br>
+      <sub><strong>Heartkeeper</strong> — Above head + Orbiting crystals</sub>
     </td>
   </tr>
 </table>
@@ -104,7 +131,7 @@ Open settings via the `⚙` icon, the quick **`3D`** button on `LivesScreen`, or
 | 1 | **Bronze Spark** | `tier_20` | `✦` | 4-pointed bronze compass star with glowing core | Complete 20% of mode advancements |
 | 2 | **Emerald Gem** | `tier_40` | `◆` | Tilted faceted emerald crystal with bright gleam | Complete 40% of mode advancements |
 | 3 | **Amethyst Crystal** | `tier_60` | `❖` | 5-shard purple amethyst geode cluster | Complete 60% of mode advancements |
-| 4 | **Blaze Flame** | `tier_80` | `✹` | Fiery voxel core with 3 orbiting blaze rods | Complete 80% of mode advancements |
+| 4 | **Blaze Flame** | `tier_80` | `✹` | Living animated 3D voxel flame with dancing tongues & rising embers | Complete 80% of mode advancements |
 | 5 | **Master Crown** | `tier_100` | `♛` | Gem-set golden crown with floating halo ring | Complete 100% of mode advancements |
 | 6 | **Heartkeeper** | `heartkeeper` | `♥` | Crimson 3D heart with flapping golden wings | Revive a spectator or give 5 lives total |
 | 7 | **Dragon Slayer** | `dragon_slayer` | `☠` | Ender Dragon head with breathing jaw & neon eyes | Defeat the Ender Dragon |
@@ -177,6 +204,7 @@ Open settings via the `⚙` icon, the quick **`3D`** button on `LivesScreen`, or
 | `/ninelives get\|info [player]` | All | Show lives, health tier, and active mode progress |
 | `/ninelives give <player> [amount]` | All | Transfer lives to another player or revive a spectator (keeps ≥ 1) |
 | `/ninelives badge <id\|none>` | All | Equip or hide an unlocked Tab & 3D badge |
+| `/ninelives badge give [player] <id\|all>` | OP | Unlock a specific badge or all 8 badges for a player |
 | `/ninelives mastery [menu\|master\|off\|active]` | All / OP | Open the 100% choice screen or switch mode (OP can pass `[player]`) |
 | `/ninelives progress [player] <0..100>` | OP | Grant or revoke mode advancements to a target percentage |
 | `/ninelives set\|add\|reset <player> [n]` | OP | Directly modify a player's life count |
@@ -215,7 +243,7 @@ Open settings via the `⚙` icon, the quick **`3D`** button on `LivesScreen`, or
 # Development & verification
 ./gradlew runClient                 # Launch Minecraft client with Nine Lives
 ./gradlew runServer                 # Launch dedicated server
-./gradlew runGametestServer         # Run all 61 Fabric GameTests (run/gametest-report.xml)
+./gradlew runGametestServer         # Run all 65 Fabric GameTests (run/gametest-report.xml)
 ./gradlew runShowcaseClient         # Capture fresh UI & 3D badge screenshots (run/screenshots)
 ```
 
