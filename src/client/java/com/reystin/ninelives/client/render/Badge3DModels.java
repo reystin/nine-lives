@@ -327,15 +327,15 @@ public final class Badge3DModels {
 				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-1.25f, -0.15f, 3.70f, 2.50f, 2.30f, 0.48f)
 				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(-4.18f, -0.05f, -1.15f, 0.48f, 2.10f, 2.30f)
 				.texOffs(U_GOLD_BRIGHT, V_GOLD_BRIGHT).addBox(3.70f, -0.05f, -1.15f, 0.48f, 2.10f, 2.30f)
-				// Выдвинутые наружу рубины (перед/зад, +0.75px от стенки) и изумруды (бока + боковые вставки)
+				// Выдвинутые наружу рубины (перед/зад, +0.75px от стенки) и насыщенные изумруды (бока + боковые вставки)
 				.texOffs(U_RUBY, V_RUBY).addBox(-0.85f, 0.25f, -4.55f, 1.70f, 1.50f, 0.50f)
 				.texOffs(U_RUBY, V_RUBY).addBox(-0.85f, 0.25f, 4.05f, 1.70f, 1.50f, 0.50f)
-				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(-4.52f, 0.35f, -0.75f, 0.48f, 1.30f, 1.50f)
-				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(4.04f, 0.35f, -0.75f, 0.48f, 1.30f, 1.50f)
-				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(-2.90f, 0.50f, -4.28f, 0.85f, 0.95f, 0.52f)
-				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(2.05f, 0.50f, -4.28f, 0.85f, 0.95f, 0.52f)
-				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(-2.90f, 0.50f, 3.76f, 0.85f, 0.95f, 0.52f)
-				.texOffs(U_EMERALD_GLEAM, V_EMERALD_GLEAM).addBox(2.05f, 0.50f, 3.76f, 0.85f, 0.95f, 0.52f);
+				.texOffs(U_EMERALD, V_EMERALD).addBox(-4.52f, 0.35f, -0.75f, 0.48f, 1.30f, 1.50f)
+				.texOffs(U_EMERALD, V_EMERALD).addBox(4.04f, 0.35f, -0.75f, 0.48f, 1.30f, 1.50f)
+				.texOffs(U_EMERALD, V_EMERALD).addBox(-2.90f, 0.50f, -4.28f, 0.85f, 0.95f, 0.52f)
+				.texOffs(U_EMERALD, V_EMERALD).addBox(2.05f, 0.50f, -4.28f, 0.85f, 0.95f, 0.52f)
+				.texOffs(U_EMERALD, V_EMERALD).addBox(-2.90f, 0.50f, 3.76f, 0.85f, 0.95f, 0.52f)
+				.texOffs(U_EMERALD, V_EMERALD).addBox(2.05f, 0.50f, 3.76f, 0.85f, 0.95f, 0.52f);
 		sr.addOrReplaceChild("crown", crown, PartPose.ZERO);
 
 		// Светящиеся самоцветы на короне (ровно поверх выдвинутой геометрии через GLOW_PUSH)
@@ -374,7 +374,7 @@ public final class Badge3DModels {
 			eh.y = -5.05f + bob;
 			eh.yRot = yaw;
 		};
-		return new BadgeRig(bake(solid), bake(em), new Palette(0xFFFFD980, 0xFFFFF4C8), animator);
+		return new BadgeRig(bake(solid), bake(em), new Palette(0xFFFFCE4A, 0xFFFFF2B8), animator);
 	}
 
 	// =====================================================================
@@ -566,13 +566,13 @@ public final class Badge3DModels {
 	private static ModelPart buildHaloRing() {
 		MeshDefinition mesh = new MeshDefinition();
 		PartDefinition root = mesh.getRoot();
-		// 8 утолщённых воксельных сегментов по окружности радиуса 7.6px (читаются даже на светлых облаках)
+		// 8 утолщённых воксельных сегментов по окружности радиуса 7.6px (плотно стыкуются и читаются на облаках)
 		for (int i = 0; i < 8; i++) {
 			float angle = (float) (i * Math.PI / 4.0);
 			float r = 7.6f;
 			PartPose seg = PartPose.offsetAndRotation(Mth.cos(angle) * r, 0f, Mth.sin(angle) * r, 0f, -angle, 0f);
 			root.addOrReplaceChild("seg_" + i, CubeListBuilder.create()
-					.texOffs(U_WHITE, V_WHITE).addBox(-0.725f, -0.675f, -2.65f, 1.45f, 1.35f, 5.3f),
+					.texOffs(U_WHITE, V_WHITE).addBox(-0.725f, -0.675f, -3.05f, 1.45f, 1.35f, 6.1f),
 					seg);
 		}
 		return bake(mesh);

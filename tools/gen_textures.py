@@ -1115,16 +1115,18 @@ def _voxel_tile(
                 if (lx in (2, 3, 4) and ly in (1, 2, 3)) or tl_corner:
                     v += 0.18
             elif pattern == "scales":
-                # Clean staggered End-dragon obsidian armor plates with cool violet-slate rim.
-                seam_x = 7 if (cell_y % 2 == 0) else 3
-                is_seam = (ly == 7) or (lx == seam_x)
-                is_rim = (ly == 0) or (lx == (seam_x + 1) % 8)
+                # Fine 4x4 staggered End-dragon obsidian scales (avoids harsh cross-lines on small skull faces).
+                sx, sy = x % 4, y % 4
+                row_grp = y // 4
+                seam_x = 3 if (row_grp % 2 == 0) else 1
+                is_seam = (sy == 3) or (sx == seam_x)
+                is_rim = (sy == 0) or (sx == (seam_x + 1) % 4)
                 if is_seam:
-                    v = 0.05
+                    v = 0.16
                 elif is_rim:
-                    v = 0.78 if ly == 0 else 0.62
+                    v = 0.72 if sy == 0 else 0.56
                 else:
-                    v = 0.42 + 0.16 * (1.0 - (lx + ly) / 14.0)
+                    v = 0.38 + 0.14 * (1.0 - (sx + sy) / 6.0)
             elif pattern == "solid_glow":
                 # Radiant centered energy core with smooth pixel-art rings and gentle bevel.
                 dist = math.sqrt(((lx - 3.5) / 3.8) ** 2 + ((ly - 3.5) / 3.8) ** 2)
@@ -1146,17 +1148,17 @@ def _voxel_tile(
                 if br_corner:
                     v = 0.04
             else:  # "metal" (bronze, royal gold, bright gold, dragon slate)
-                # Brushed Minecraft metallic bevel with warm diagonal luster.
+                # Brushed Minecraft metallic bevel with warm diagonal luster and clean soft bottom bevel.
                 sheen = 0.16 if (lx + ly) in (4, 5) else (0.08 if (lx + ly) in (3, 6) else 0.0)
-                v = 0.56 - 0.18 * ((lx + ly) / 14.0) + sheen
+                v = 0.58 - 0.16 * ((lx + ly) / 14.0) + sheen
                 if tl_corner or (lx, ly) in ((1, 0), (0, 1), (1, 1)):
-                    v = 0.98
+                    v = 0.96
                 elif top_left:
                     v = max(v, 0.84)
                 elif bot_right:
-                    v = min(v, 0.18)
+                    v = min(v, 0.26)
                 if br_corner:
-                    v = 0.02
+                    v = 0.12
 
             v_final = max(0.0, min(1.0, v + uv_bias + cell_shift))
             arr[y, x, :3] = _sample_ramp(ramp, v_final, steps=8)
@@ -1199,7 +1201,7 @@ def badges_3d_atlases() -> tuple[Image.Image, Image.Image]:
     R_BRONZE: ColorRamp = ((126, 58, 34), (168, 86, 54), (206, 118, 76), (232, 152, 104), (250, 198, 150))
     R_STAR_CORE: ColorRamp = ((212, 147, 62), (233, 174, 90), (250, 225, 156), (252, 238, 184), (255, 250, 224))
     R_EMERALD: ColorRamp = ((12, 102, 88), (24, 152, 112), (48, 212, 116), (110, 238, 150), (194, 254, 210))
-    R_EMERALD_GLEAM: ColorRamp = ((32, 176, 118), (68, 232, 152), (104, 251, 185), (156, 253, 208), (224, 255, 240))
+    R_EMERALD_GLEAM: ColorRamp = ((18, 148, 92), (34, 206, 118), (64, 238, 144), (124, 250, 182), (204, 255, 224))
 
     R_AMETHYST: ColorRamp = ((66, 38, 124), (96, 64, 154), (134, 93, 192), (180, 128, 224), (232, 196, 255))
     R_AMETHYST_TIP: ColorRamp = ((102, 52, 188), (164, 86, 238), (220, 130, 252), (250, 176, 254), (255, 230, 255))

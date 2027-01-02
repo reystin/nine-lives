@@ -178,9 +178,9 @@ public final class OverheadBadgeRenderLayer extends RenderLayer<AvatarRenderStat
 
 	private static void submitEffect(PoseStack poseStack, SubmitNodeCollector collector, int packedLight,
 			BadgeStyle style, Badge3DModels.Palette palette, float t, boolean anim, float effectiveSpin) {
-		RenderType fxType = style.glow()
-				? RenderTypes.entityTranslucentEmissive(Badge3DModels.EMISSIVE_TEXTURE)
-				: RenderTypes.entityCutout(Badge3DModels.TEXTURE);
+		// Непрозрачный entityCutout сохраняет чёткое 3D-освещение граней и не мутнеет на светлом небе (OIT),
+		// а FULL_BRIGHT при glow == true даёт чистое ровное свечение в темноте.
+		RenderType fxType = RenderTypes.entityCutout(Badge3DModels.TEXTURE);
 		int fxLight = style.glow() ? LightCoordsUtil.FULL_BRIGHT : packedLight;
 		boolean spin = anim && effectiveSpin > 0f;
 

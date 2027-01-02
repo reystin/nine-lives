@@ -13,7 +13,7 @@ public final class BadgeVfxMath {
 	public static final float STATIC_TILT_Z_DEG = -3.0f;
 
 	/** Умеренная прозрачность мягкого billboard-bloom под RenderTypes.eyes (TRANSLUCENT в 26.3). */
-	public static final int DEFAULT_GLOW_ALPHA = 0x5C;
+	public static final int DEFAULT_GLOW_ALPHA = 0x64;
 
 	private BadgeVfxMath() {
 	}
