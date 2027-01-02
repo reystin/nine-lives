@@ -34,7 +34,8 @@ import java.util.concurrent.CompletableFuture;
  * Команды /ninelives:
  * - get|info [игрок]                — статус (чужой — только оператор);
  * - give <игрок> [кол-во]           — передача своих жизней (доступно любому игроку);
- * - badge <id|none>                 — выбор активного анимированного бейджа для Tab;
+ * - badge <id|none>                 — выбор активного анимированного бейджа для Tab и 3D;
+ * - badge give [игрок] <id|all>     — выдать один или все бейджи (оператор);
  * - mastery <master|off|active>     — переключение режима после 100% (или [игрок] для OP);
  * - set|add|reset <игрок> [n]       — управление (оператор);
  * - mode <vanilla|bc|clear>         — режим достижений (оператор);
@@ -67,7 +68,26 @@ public final class NinelivesCommand {
 							.then(Commands.argument("amount", IntegerArgumentType.integer(1))
 									.executes(ctx -> give(ctx, IntegerArgumentType.getInteger(ctx, "amount"))))));
 
+			LiteralArgumentBuilder<CommandSourceStack> badgeGive = Commands.literal("give")
+					.requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_ADMIN))
+					// 1-аргументная форма (выдать себе): литералы не конфликтуют с EntityArgument.player().
+					.then(Commands.literal("all")
+							.executes(ctx -> giveBadge(ctx.getSource(), ctx.getSource().getPlayerOrException(), "all")))
+					// 2-аргументная форма (выдать выбранному игроку): /ninelives badge give <игрок> <id|all>
+					.then(Commands.argument("player", EntityArgument.player())
+							.then(Commands.argument("id", StringArgumentType.word())
+									.suggests(NinelivesCommand::suggestAllBadges)
+									.executes(ctx -> giveBadge(ctx.getSource(),
+											EntityArgument.getPlayer(ctx, "player"),
+											StringArgumentType.getString(ctx, "id")))));
+			for (Badge badge : Badge.ALL) {
+				final String badgeId = badge.id;
+				badgeGive.then(Commands.literal(badgeId)
+						.executes(ctx -> giveBadge(ctx.getSource(), ctx.getSource().getPlayerOrException(), badgeId)));
+			}
+
 			root.then(Commands.literal("badge")
+					.then(badgeGive)
 					.then(Commands.argument("id", StringArgumentType.word())
 							.suggests(NinelivesCommand::suggestBadges)
 							.executes(ctx -> setBadge(ctx, StringArgumentType.getString(ctx, "id")))));
@@ -148,6 +168,47 @@ public final class NinelivesCommand {
 			}
 		}
 		return SharedSuggestionProvider.suggest(options, builder);
+	}
+
+	private static CompletableFuture<Suggestions> suggestAllBadges(CommandContext<CommandSourceStack> ctx, SuggestionsBuilder builder) {
+		List<String> options = new ArrayList<>();
+		options.add("all");
+		for (Badge badge : Badge.values()) {
+			options.add(badge.id);
+		}
+		return SharedSuggestionProvider.suggest(options, builder);
+	}
+
+	private static int giveBadge(CommandSourceStack source, ServerPlayer target, String rawId) {
+		if (LivesManager.data(target).completion() == CompletionState.OPTED_OUT) {
+			source.sendFailure(ServerMessages.tr("ninelives.cmd.badge_give_opted_out", target.nameAndId().name()));
+			return 0;
+		}
+		String id = rawId.trim().toLowerCase(java.util.Locale.ROOT);
+		if (id.equals("all")) {
+			int newlyUnlocked = 0;
+			for (Badge badge : Badge.ALL) {
+				if (NineLivesAdvancements.unlockBadge(target, badge)) {
+					newlyUnlocked++;
+				}
+			}
+			com.reystin.ninelives.core.Net.sendIfModded(target, com.reystin.ninelives.core.ScreenData.build(target));
+			int granted = newlyUnlocked;
+			source.sendSuccess(() -> ServerMessages.tr("ninelives.cmd.badge_give_all",
+					target.nameAndId().name(), granted, Badge.ALL.size()), true);
+			return 1;
+		}
+		Badge badge = Badge.byId(id);
+		if (badge == null) {
+			source.sendFailure(ServerMessages.tr("ninelives.cmd.badge_unknown", rawId));
+			return 0;
+		}
+		NineLivesAdvancements.unlockBadge(target, badge);
+		LivesManager.setActiveBadge(target, badge.id);
+		com.reystin.ninelives.core.Net.sendIfModded(target, com.reystin.ninelives.core.ScreenData.build(target));
+		source.sendSuccess(() -> ServerMessages.tr("ninelives.cmd.badge_give",
+				target.nameAndId().name(), ServerMessages.tr(badge.titleKey())), true);
+		return 1;
 	}
 
 	private static int setBadge(CommandContext<CommandSourceStack> ctx, String rawId) {

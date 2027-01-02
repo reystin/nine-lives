@@ -1372,4 +1372,78 @@ public class NineLivesGameTests {
 		isFalse(helper, com.reystin.ninelives.core.BadgeVfxMath.shouldAnimate(true, -0.5f), "negative spinSpeed freezes safely");
 		helper.succeed();
 	}
+
+	/** OP-команда /ninelives badge give [игрок] <id|all> выдаёт один или все бейджи, уважает OP и OPTED_OUT. */
+	@GameTest
+	public void badgeGiveCommandUnlocksSingleAndAllBadges(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		ServerPlayer optedOut = player(helper);
+		LivesManager.setLives(p, 9, false);
+		LivesManager.setLives(optedOut, 9, false);
+		LivesManager.setCompletionState(optedOut, com.reystin.ninelives.core.CompletionState.OPTED_OUT);
+
+		MinecraftServer server = helper.getLevel().getServer();
+		var dispatcher = server.getCommands().getDispatcher();
+		var opSrc = p.createCommandSourceStack()
+				.withPermission(net.minecraft.server.permissions.LevelBasedPermissionSet.OWNER);
+		var optOpSrc = optedOut.createCommandSourceStack()
+				.withPermission(net.minecraft.server.permissions.LevelBasedPermissionSet.OWNER);
+
+		try {
+			int singleRes = dispatcher.execute("ninelives badge give @s heartkeeper", opSrc);
+			eq(helper, 1, singleRes, "badge give single badge succeeds");
+			isTrue(helper, LivesManager.data(p).unlockedBadges().contains(com.reystin.ninelives.core.Badge.HEARTKEEPER.id),
+					"heartkeeper unlocked");
+			eq(helper, com.reystin.ninelives.core.Badge.HEARTKEEPER.id, LivesManager.data(p).activeBadge(),
+					"single badge give equips granted badge");
+
+			int allRes = dispatcher.execute("ninelives badge give @s all", opSrc);
+			eq(helper, 1, allRes, "badge give all succeeds");
+			eq(helper, com.reystin.ninelives.core.Badge.ALL.size(), LivesManager.data(p).unlockedBadges().size(),
+					"all 8 badges unlocked");
+
+			int badRes = dispatcher.execute("ninelives badge give @s bogus_badge", opSrc);
+			eq(helper, 0, badRes, "unknown badge rejected");
+
+			int optRes = dispatcher.execute("ninelives badge give @s all", optOpSrc);
+			eq(helper, 0, optRes, "OPTED_OUT player rejected");
+			isTrue(helper, LivesManager.data(optedOut).unlockedBadges().isEmpty(),
+					"OPTED_OUT player stays with no badges");
+
+			// Самовыдача (1 аргумент без селектора игрока) от имени OP-игрока
+			ServerPlayer selfOp = player(helper);
+			LivesManager.setLives(selfOp, 9, false);
+			var selfOpSrc = selfOp.createCommandSourceStack()
+					.withPermission(net.minecraft.server.permissions.LevelBasedPermissionSet.OWNER);
+			int selfRes = dispatcher.execute("ninelives badge give cheated_death", selfOpSrc);
+			eq(helper, 1, selfRes, "self badge give succeeds");
+			isTrue(helper, LivesManager.data(selfOp).unlockedBadges().contains(com.reystin.ninelives.core.Badge.CHEATED_DEATH.id),
+					"self cheated_death unlocked");
+			eq(helper, com.reystin.ninelives.core.Badge.CHEATED_DEATH.id, LivesManager.data(selfOp).activeBadge(),
+					"self badge give equips granted badge");
+
+			int selfAllRes = dispatcher.execute("ninelives badge give all", selfOpSrc);
+			eq(helper, 1, selfAllRes, "self badge give all succeeds");
+			eq(helper, com.reystin.ninelives.core.Badge.ALL.size(), LivesManager.data(selfOp).unlockedBadges().size(),
+					"self all unlocks all 8 badges");
+
+			// Существующий выбор /ninelives badge none продолжает работать без конфликтов
+			int clearRes = dispatcher.execute("ninelives badge none", p.createCommandSourceStack());
+			eq(helper, 1, clearRes, "badge none still clears active badge");
+			eq(helper, "", LivesManager.data(p).activeBadge(), "active badge cleared");
+
+			// Обычный игрок без OP не может выдавать бейджи через give
+			boolean nonOpBlocked = false;
+			try {
+				int r = dispatcher.execute("ninelives badge give all", p.createCommandSourceStack());
+				nonOpBlocked = (r == 0);
+			} catch (com.mojang.brigadier.exceptions.CommandSyntaxException expected) {
+				nonOpBlocked = true;
+			}
+			isTrue(helper, nonOpBlocked, "non-OP must not be able to run badge give");
+		} catch (Exception e) {
+			helper.fail("badge give command test failed: " + e);
+		}
+		helper.succeed();
+	}
 }
